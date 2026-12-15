@@ -1,0 +1,13 @@
+
+{
+  "name": "aphrovaa-bot",
+  "version": "1.0.0",
+  "description": "APHROVAA Telegram Video Editor",
+  "main": "src/bot.js",
+  "scripts": {
+    "start": "node src/bot.js"
+  },
+  "dependencies": {
+    "grammy": "^1.39.2"
+  }
+}
