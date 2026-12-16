@@ -11,6 +11,9 @@ jobs:
     timeout-minutes: 60
 
     steps:
+      - name: Checkout APHROVAA
+        uses: actions/checkout@v4
+
       - name: Checkout AbsentMotion
         uses: actions/checkout@v4
         with:
