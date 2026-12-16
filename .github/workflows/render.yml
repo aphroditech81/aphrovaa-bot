@@ -18,6 +18,27 @@ jobs:
           path: AbsentMotion
           submodules: recursive
 
+      - name: Cache Skia
+        id: skia-cache
+        uses: actions/cache@v4
+        with:
+          path: AbsentMotion/third_party/skia
+          key: skia-linux-x64-95ee33d7-${{ hashFiles('AbsentMotion/tools/skia-patches/*.patch') }}-v1
+
+      - name: Cache FFamp
+        id: ffamp-cache
+        uses: actions/cache@v4
+        with:
+          path: AbsentMotion/third_party/ffamp-install
+          key: ffamp-linux-x64-${{ hashFiles('AbsentMotion/third_party/FFamp/third_party/build_linux.sh') }}-v1
+
+      - name: Cache native library
+        id: native-cache
+        uses: actions/cache@v4
+        with:
+          path: AbsentMotion/pc/build/native-linux
+          key: native-linux-x64-${{ hashFiles('AbsentMotion/pc/native/**', 'AbsentMotion/linux/native/**', 'AbsentMotion/linux/build.sh') }}-v1
+          
       - name: Install build dependencies
         run: |
           sudo apt-get update
@@ -92,6 +113,7 @@ jobs:
           ls -la tools/   
           
       - name: Download pinned Skia source
+        if: steps.skia-cache.outputs.cache-hit != 'true'
         run: |
           cd AbsentMotion
 
@@ -121,18 +143,21 @@ jobs:
           git rev-parse HEAD
           
       - name: Build Skia for Linux
+        if: steps.skia-cache.outputs.cache-hit != 'true'
         run: |
           cd AbsentMotion
           chmod +x linux/skia.sh
           linux/skia.sh
           
       - name: Build FFamp codecs
+        if: steps.ffamp-cache.outputs.cache-hit != 'true'
         run: |
           cd AbsentMotion
           chmod +x third_party/FFamp/third_party/build_linux.sh
           third_party/FFamp/third_party/build_linux.sh "$PWD/third_party/ffamp-install"
           
       - name: Build AbsentMotion native library
+        if: steps.native-cache.outputs.cache-hit != 'true'
         run: |
           cd AbsentMotion
           chmod +x linux/build.sh
