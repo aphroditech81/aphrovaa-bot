@@ -163,6 +163,15 @@ jobs:
           chmod +x linux/build.sh
           FFAMP_DEPS="$PWD/third_party/ffamp-install" linux/build.sh
           
+      - name: Pin compatible Gradle version for Kotlin 2.4.21
+        run: |
+          cd AbsentMotion
+          sed -i \
+            -e 's/gradle-9.8.2-bin.zip/gradle-9.7.0-bin.zip/' \
+            -e '/distributionSha256Sum=/d' \
+            gradle/wrapper/gradle-wrapper.properties
+          grep 'distributionUrl=' gradle/wrapper/gradle-wrapper.properties
+
       - name: Validate AbsentMotion desktop render engine
         env:
           FFAMP_DEPS: ${{ github.workspace }}/AbsentMotion/third_party/ffamp-install
