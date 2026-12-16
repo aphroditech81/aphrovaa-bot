@@ -77,7 +77,8 @@ jobs:
             yasm \
             build-essential \
             unzip \
-            zip
+            zip \
+            ffmpeg
 
       - name: Install JDK 21
         uses: actions/setup-java@v4
@@ -171,6 +172,11 @@ jobs:
             -e '/distributionSha256Sum=/d' \
             gradle/wrapper/gradle-wrapper.properties
           grep 'distributionUrl=' gradle/wrapper/gradle-wrapper.properties
+
+      - name: Apply APHROVAA headless MP4 renderer patch
+        run: |
+          python3 scripts/patch-absentmotion-render.py
+          grep -q '"--render-video" ->' AbsentMotion/pc/src/main/kotlin/app/absentmotion/pc/Main.kt
 
       - name: Validate AbsentMotion desktop render engine
         env:
