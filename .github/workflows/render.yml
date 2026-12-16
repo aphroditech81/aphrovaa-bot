@@ -1,0 +1,26 @@
+name: APHROVAA Render Engine
+
+on:
+  workflow_dispatch:
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install FFmpeg
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+
+      - name: Check FFmpeg
+        run: ffmpeg -version
+
+      - name: Check render environment
+        run: |
+          echo "APHROVAA render environment ready"
+          uname -a
