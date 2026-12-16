@@ -171,3 +171,21 @@ jobs:
           cd AbsentMotion/pc
           chmod +x gradlew
           xvfb-run -a ./gradlew --no-daemon renderCheck sceneCheck
+
+      - name: Package AbsentMotion runtime resources
+        env:
+          FFAMP_DEPS: ${{ github.workspace }}/AbsentMotion/third_party/ffamp-install
+          AM_SOFTWARE_RENDER: "1"
+        run: |
+          cd AbsentMotion/pc
+          xvfb-run -a ./gradlew --no-daemon prepareResources
+          test -f build/app-resources/common/libamdesktop.so
+          test -d build/app-resources/common/assets/effects
+
+      - name: Upload render engine runtime
+        uses: actions/upload-artifact@v4
+        with:
+          name: aphrovaa-render-engine-linux-x64
+          path: AbsentMotion/pc/build/app-resources/common/
+          if-no-files-found: error
+          retention-days: 7
