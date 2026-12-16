@@ -11,8 +11,12 @@ jobs:
     timeout-minutes: 60
 
     steps:
-      - name: Checkout APHROVAA
+      - name: Checkout AbsentMotion
         uses: actions/checkout@v4
+        with:
+          repository: Comett1225/AbsentMotion
+          path: AbsentMotion
+          submodules: recursive
 
       - name: Install build dependencies
         run: |
