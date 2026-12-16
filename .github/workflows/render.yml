@@ -190,6 +190,16 @@ jobs:
           chmod +x gradlew
           xvfb-run -a ./gradlew --no-daemon renderCheck sceneCheck
 
+      - name: Smoke-test headless MP4 renderer
+        env:
+          FFAMP_DEPS: ${{ github.workspace }}/AbsentMotion/third_party/ffamp-install
+          AM_SOFTWARE_RENDER: "1"
+        run: |
+          cd AbsentMotion/pc
+          xvfb-run -a ./gradlew --no-daemon run --args="--render-video ../../testdata/scenes/shapes.xml build/aphrovaa-smoke-test.mp4"
+          test -s build/aphrovaa-smoke-test.mp4
+          ffprobe -v error -select_streams v:0 -show_entries stream=codec_name,width,height -of csv=p=0 build/aphrovaa-smoke-test.mp4
+
       - name: Package AbsentMotion runtime resources
         env:
           FFAMP_DEPS: ${{ github.workspace }}/AbsentMotion/third_party/ffamp-install
