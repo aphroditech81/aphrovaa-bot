@@ -120,6 +120,13 @@ jobs:
           echo "Skia source prepared successfully"
           git rev-parse HEAD
           
+      - name: Build Skia for Linux
+        run: |
+          cd AbsentMotion
+          chmod +x linux/skia.sh
+          linux/skia.sh
+          
+          
       - name: Check Skia setup script
         run: |
           cd AbsentMotion
