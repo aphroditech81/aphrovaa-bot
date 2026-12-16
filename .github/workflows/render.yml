@@ -126,6 +126,11 @@ jobs:
           chmod +x linux/skia.sh
           linux/skia.sh
           
+      - name: Build FFamp codecs
+        run: |
+          cd AbsentMotion
+          chmod +x third_party/FFamp/third_party/build_linux.sh
+          third_party/FFamp/third_party/build_linux.sh "$PWD/third_party/ffamp-install"
           
       - name: Check Skia setup script
         run: |
