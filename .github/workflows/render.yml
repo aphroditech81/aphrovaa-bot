@@ -90,3 +90,10 @@ jobs:
           echo "Checking Linux build scripts..."
           ls -la linux/
           ls -la tools/   
+      - name: Check Skia setup script
+        run: |
+          cd AbsentMotion
+          echo "Checking Skia sync script..."
+          cat tools/skia_sync.py
+          echo "Checking GN setup script..."
+          cat tools/build_gn.sh
