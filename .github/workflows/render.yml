@@ -175,7 +175,7 @@ jobs:
 
       - name: Apply APHROVAA headless MP4 renderer patch
         run: |
-          python3 scripts/patch-absentmotion-render.py
+          python3 ../scripts/patch-absentmotion-render.py
           grep -q '"--render-video" ->' AbsentMotion/pc/src/main/kotlin/app/absentmotion/pc/Main.kt
 
       - name: Validate AbsentMotion desktop render engine
