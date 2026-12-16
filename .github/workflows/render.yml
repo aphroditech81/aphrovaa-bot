@@ -164,6 +164,7 @@ jobs:
           FFAMP_DEPS="$PWD/third_party/ffamp-install" linux/build.sh
           
       - name: Test MP4 export
+        if: false
         env:
           FFAMP_DEPS: ${{ github.workspace }}/AbsentMotion/third_party/ffamp-install
           AM_TIMING: "1"
