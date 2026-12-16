@@ -163,21 +163,11 @@ jobs:
           chmod +x linux/build.sh
           FFAMP_DEPS="$PWD/third_party/ffamp-install" linux/build.sh
           
-      - name: Test MP4 export
-        if: false
+      - name: Validate AbsentMotion desktop render engine
         env:
           FFAMP_DEPS: ${{ github.workspace }}/AbsentMotion/third_party/ffamp-install
-          AM_TIMING: "1"
-          AM_TIMING_SECONDS: "1"
           AM_SOFTWARE_RENDER: "1"
         run: |
           cd AbsentMotion/pc
-          ./gradlew test --tests app.absentmotion.pc.ExportTimingTest
-          
-      - name: Check Skia setup script
-        run: |
-          cd AbsentMotion
-          echo "Checking Skia sync script..."
-          cat tools/skia_sync.py
-          echo "Checking GN setup script..."
-          cat tools/build_gn.sh
+          chmod +x gradlew
+          xvfb-run -a ./gradlew --no-daemon renderCheck sceneCheck
