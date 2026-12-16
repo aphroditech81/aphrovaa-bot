@@ -163,6 +163,16 @@ jobs:
           chmod +x linux/build.sh
           FFAMP_DEPS="$PWD/third_party/ffamp-install" linux/build.sh
           
+      - name: Test MP4 export
+        env:
+          FFAMP_DEPS: ${{ github.workspace }}/AbsentMotion/third_party/ffamp-install
+          AM_TIMING: "1"
+          AM_TIMING_SECONDS: "1"
+          AM_SOFTWARE_RENDER: "1"
+        run: |
+          cd AbsentMotion/pc
+          ./gradlew test --tests app.absentmotion.pc.ExportTimingTest
+          
       - name: Check Skia setup script
         run: |
           cd AbsentMotion
