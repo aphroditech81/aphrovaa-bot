@@ -132,6 +132,12 @@ jobs:
           chmod +x third_party/FFamp/third_party/build_linux.sh
           third_party/FFamp/third_party/build_linux.sh "$PWD/third_party/ffamp-install"
           
+      - name: Build AbsentMotion native library
+        run: |
+          cd AbsentMotion
+          chmod +x linux/build.sh
+          FFAMP_DEPS="$PWD/third_party/ffamp-install" linux/build.sh
+          
       - name: Check Skia setup script
         run: |
           cd AbsentMotion
