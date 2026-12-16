@@ -90,6 +90,36 @@ jobs:
           echo "Checking Linux build scripts..."
           ls -la linux/
           ls -la tools/   
+          
+      - name: Download pinned Skia source
+        run: |
+          cd AbsentMotion
+
+          mkdir -p third_party
+          git init third_party/skia
+          git -C third_party/skia remote add origin https://skia.googlesource.com/skia
+
+          git -C third_party/skia fetch --depth 1 origin 95ee33d7ec7791ab9c071675710a14fe6408ae4f
+          git -C third_party/skia checkout FETCH_HEAD
+
+          python3 tools/skia_sync.py third_party/skia
+
+          cd third_party/skia
+
+          for p in ../../tools/skia-patches/*.patch; do
+            if git apply --check "$p" 2>/dev/null; then
+              git apply "$p"
+            elif git apply --reverse --check "$p" 2>/dev/null; then
+              echo "Patch already applied: $p"
+            else
+              echo "Cannot apply patch: $p"
+              exit 1
+            fi
+          done
+
+          echo "Skia source prepared successfully"
+          git rev-parse HEAD
+          
       - name: Check Skia setup script
         run: |
           cd AbsentMotion
