@@ -79,7 +79,8 @@ jobs:
           echo "APHROVAA Linux build environment ready"
           uname -a
           df -h
-             - name: Check AbsentMotion source
+            
+      - name: Check AbsentMotion source
         run: |
           cd AbsentMotion
           echo "Checking AbsentMotion..."
