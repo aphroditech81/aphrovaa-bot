@@ -72,7 +72,11 @@ old_media = """            val file = resolve(uri, base) ?: return@forEach
             } else DesktopNative.setPicture(handle, uri, file.absolutePath, value.fromAlight)
 """
 new_media = """            // Ignore empty Alight Motion media-slot sentinels before resolving files.
-            if (uri.isBlank() || uri.trim() == "amproj:null" || uri.trim() == "null") return@forEach
+            val compactUri = uri.filter { it.isLetterOrDigit() || it == ':' || it == '/' || it == '.' || it == '_' || it == '-' }
+            if (uri.isBlank() || compactUri.equals("amproj:null", ignoreCase = true) || compactUri.equals("null", ignoreCase = true)) {
+                println("APHROVAA_MEDIA_PLACEHOLDER_SKIPPED: uri=$uri")
+                return@forEach
+            }
             val file = resolve(uri, base)
                 ?: error("APHROVAA_MEDIA_MISSING: no local file for URI=$uri (base=$base repo=$repo)")
             check(file.isFile && file.length() > 0) { "APHROVAA_MEDIA_EMPTY: $file" }
@@ -109,7 +113,8 @@ elif '"amproj:null"' not in engine_source:
 old_iteration = '        (used + declared).forEach { (uri, video) ->\n'
 new_iteration = '''        // Filter the merged map too: placeholders can survive in either source.
         (used + declared).filterKeys { uri ->
-            uri.isNotBlank() && uri.trim() != "amproj:null" && uri.trim() != "null"
+            val compact = uri.filter { it.isLetterOrDigit() || it == ':' || it == '/' || it == '.' || it == '_' || it == '-' }
+            uri.isNotBlank() && !compact.equals("amproj:null", ignoreCase = true) && !compact.equals("null", ignoreCase = true)
         }.forEach { (uri, video) ->
 '''
 if old_iteration in engine_source:
