@@ -86,7 +86,7 @@ old_media = """            val file = resolve(uri, base) ?: return@forEach
 """
 new_media = """            // Ignore empty Alight Motion media-slot sentinels before resolving files.
             val compactUri = uri.filter { it.isLetterOrDigit() || it == ':' || it == '/' || it == '.' || it == '_' || it == '-' }
-            if (uri.isBlank() || compactUri.equals("amproj:null", ignoreCase = true) || compactUri.equals("null", ignoreCase = true)) {
+            if (uri.isBlank() || compactUri.trimEnd('.', ',', ';').equals("amproj:null", ignoreCase = true) || compactUri.trimEnd('.', ',', ';').equals("null", ignoreCase = true)) {
                 println("APHROVAA_MEDIA_PLACEHOLDER_SKIPPED: uri=$uri")
                 return@forEach
             }
@@ -127,7 +127,7 @@ old_iteration = '        (used + declared).forEach { (uri, video) ->\n'
 new_iteration = '''        // Filter the merged map too: placeholders can survive in either source.
         (used + declared).filterKeys { uri ->
             val compact = uri.filter { it.isLetterOrDigit() || it == ':' || it == '/' || it == '.' || it == '_' || it == '-' }
-            uri.isNotBlank() && !compact.equals("amproj:null", ignoreCase = true) && !compact.equals("null", ignoreCase = true)
+            uri.isNotBlank() && !compact.trimEnd('.', ',', ';').equals("amproj:null", ignoreCase = true) && !compact.trimEnd('.', ',', ';').equals("null", ignoreCase = true)
         }.forEach { (uri, video) ->
 '''
 if old_iteration in engine_source:
