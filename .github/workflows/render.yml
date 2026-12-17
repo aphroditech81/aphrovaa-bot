@@ -381,8 +381,8 @@ jobs:
         run: |
           set -Eeuo pipefail
           trap 'code=$?; curl -sS -X POST "$APHROVAA_BASE_URL/__job/fail?chat_id=$APHROVAA_CHAT_ID" -H "Authorization: Bearer $APHROVAA_SESSION" -H "content-type: application/json" --data "{\\"error\\":\\"Render failed. Check GitHub Actions logs.\\"}" || true; exit $code' ERR
-          curl --fail --silent --show-error -X POST "$APHROVAA_BASE_URL/__job/progress?chat_id=$APHROVAA_CHAT_ID" \\
-            -H "Authorization: Bearer $APHROVAA_SESSION" -H 'content-type: application/json' \\
+          curl --fail --silent --show-error -X POST "$APHROVAA_BASE_URL/__job/progress?chat_id=$APHROVAA_CHAT_ID" \
+            -H "Authorization: Bearer $APHROVAA_SESSION" -H 'content-type: application/json' \
             --data '{"text":"🎞️ Media sudah dipasang ke preset.\\n\\n🧪 Membandingkan render preset asli dan versi tanpa efek..."}'
           xvfb-run -a ./engine/run-render job-media/preset.xml output-original.mp4 2>&1 | tee /tmp/aphrovaa-original-render.log
           xvfb-run -a ./engine/run-render job-media/preset-no-effects.xml output-no-effects.mp4 2>&1 | tee /tmp/aphrovaa-no-effects-render.log
@@ -404,9 +404,9 @@ jobs:
           fi
           test -s output.mp4
           ffprobe -v error -select_streams v:0 -show_entries stream=codec_name,width,height -of json output.mp4
-          curl --fail --silent --show-error -X POST "$APHROVAA_BASE_URL/__job/progress?chat_id=$APHROVAA_CHAT_ID" \\
-            -H "Authorization: Bearer $APHROVAA_SESSION" -H 'content-type: application/json' \\
+          curl --fail --silent --show-error -X POST "$APHROVAA_BASE_URL/__job/progress?chat_id=$APHROVAA_CHAT_ID" \
+            -H "Authorization: Bearer $APHROVAA_SESSION" -H 'content-type: application/json' \
             --data '{"text":"📤 Render selesai dan versi terbaik dipilih.\\n\\nSedang mengirim MP4 ke Telegram..."}'
-          curl --fail --silent --show-error -X POST "$APHROVAA_BASE_URL/__job/result?chat_id=$APHROVAA_CHAT_ID" \\
-            -H "Authorization: Bearer $APHROVAA_SESSION" -H 'content-type: video/mp4' \\
+          curl --fail --silent --show-error -X POST "$APHROVAA_BASE_URL/__job/result?chat_id=$APHROVAA_CHAT_ID" \
+            -H "Authorization: Bearer $APHROVAA_SESSION" -H 'content-type: video/mp4' \
             --data-binary @output.mp4
