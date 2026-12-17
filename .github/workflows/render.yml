@@ -285,7 +285,7 @@ jobs:
   render:
     name: Render Telegram preset and return MP4
     needs: prepare
-    if: \${{ inputs.ticket != '' }}
+    if: ${{ inputs.ticket != '' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
@@ -301,7 +301,7 @@ jobs:
       - name: Prepare render job
         env:
           APHROVAA_BASE_URL: https://aphrovaa-bot.aphroditecy18.workers.dev
-          APHROVAA_TICKET: \${{ inputs.ticket }}
+          APHROVAA_TICKET: ${{ inputs.ticket }}
         run: |
           set -Eeuo pipefail
           chmod +x engine/run-render
@@ -344,7 +344,7 @@ jobs:
       - name: Render MP4
         run: |
           set -Eeuo pipefail
-          trap 'code=$?; curl -sS -X POST "$APHROVAA_BASE_URL/__job/fail?chat_id=$APHROVAA_CHAT_ID" -H "Authorization: Bearer $APHROVAA_SESSION" -H "content-type: application/json" --data "$(jq -nc --arg error "Render step failed (exit $code)" "{error:$error}")" || true; exit $code' ERR
+          trap 'code=$?; curl -sS -X POST "$APHROVAA_BASE_URL/__job/fail?chat_id=$APHROVAA_CHAT_ID" -H "Authorization: Bearer $APHROVAA_SESSION" -H "content-type: application/json" --data '{"error":"Render failed. Check GitHub Actions logs."}' || true; exit $code' ERR
           curl --fail --silent --show-error -X POST "$APHROVAA_BASE_URL/__job/progress?chat_id=$APHROVAA_CHAT_ID" \
             -H "Authorization: Bearer $APHROVAA_SESSION" -H 'content-type: application/json' \
             --data '{"text":"🎞️ Media sudah dipasang ke preset.\n\n🎬 Sedang merender frame dan menyusun video..."}'
