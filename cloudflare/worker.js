@@ -1,6 +1,18 @@
 const MAX_XML_BYTES = 10 * 1024 * 1024;
 const MAX_MEDIA_BYTES = 20 * 1024 * 1024;
 
+function getMediaRequirements(xml) {
+  const found = new Map();
+  for (const match of xml.matchAll(/<media\\b([^>]*)\\/?\\s*>/gi)) {
+    const attrs = match[1];
+    const type = (attrs.match(/\\btype=["']([^"']+)["']/i)?.[1] || "").toLowerCase();
+    const uri = attrs.match(/\\buri=["']([^"']+)["']/i)?.[1] || attrs.match(/\\bfilename=["']([^"']+)["']/i)?.[1] || match[0];
+    if (type.startsWith("image/") || type.startsWith("video/")) found.set(uri, type.startsWith("video/") ? "video" : "photo");
+  }
+  const values = [...found.values()];
+  return { photos: values.filter(v => v === "photo").length, videos: values.filter(v => v === "video").length };
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -91,8 +103,12 @@ export default {
       });
       await env.PRESETS.put(`preset:${chatId}`, xml);
       await env.PRESETS.put(`preset-type:${chatId}`, "xml");
+      const requirements = getMediaRequirements(xml);
+      await env.PRESETS.put(`media-requirements:${chatId}`, JSON.stringify(requirements));
+      await env.PRESETS.put(`media-counts:${chatId}`, JSON.stringify({ photos: 0, videos: 0 }));
       await env.PRESETS.put(`state:${chatId}`, "waiting_media");
-      await send("✅ PRESET XML TERSIMPAN!\n\nSekarang kirim foto atau video yang mau dipakai. 💜");
+      const detail = `\n\nPreset membutuhkan ${requirements.photos} foto dan ${requirements.videos} video. Kirim semua media yang diminta, boleh satu per satu atau sebagai album.`;
+      await send("✅ PRESET XML TERSIMPAN!" + detail + "\n\nAPHROVAA akan menghitung sampai semua media lengkap. 💜");
       return new Response("OK");
     }
 
@@ -126,6 +142,15 @@ export default {
         await send("Kirim preset XML atau link Alight Motion dulu, baru kirim foto/video ya.");
         return new Response("OK");
       }
+      const isVideo = Boolean(message.video);
+      const requirements = JSON.parse(await env.PRESETS.get(`media-requirements:${chatId}`) || '{"photos":1,"videos":0}');
+      const counts = JSON.parse(await env.PRESETS.get(`media-counts:${chatId}`) || '{"photos":0,"videos":0}');
+      const kind = isVideo ? "videos" : "photos";
+      const required = Number(requirements[kind] || 0);
+      if (counts[kind] >= required) {
+        await send(isVideo ? "⚠️ Jumlah video sudah cukup. Kirim foto yang masih kurang." : "⚠️ Jumlah foto sudah cukup. Kirim video yang masih kurang.");
+        return new Response("OK");
+      }
       const media = message.video || message.photo[message.photo.length - 1];
       if (media.file_size && media.file_size > MAX_MEDIA_BYTES) {
         await send("⚠️ Media terlalu besar. Maksimal 20 MB.");
@@ -147,16 +172,26 @@ export default {
         await send("⚠️ Media melebihi batas 20 MB.");
         return new Response("OK");
       }
-      const isVideo = Boolean(message.video);
+      const index = counts[kind] + 1;
       const ext = isVideo ? "mp4" : "jpg";
-      const key = `jobs/${chatId}/input.${ext}`;
+      const key = `jobs/${chatId}/input-${isVideo ? "video" : "photo"}-${index}.${ext}`;
       await env.APHROVAA_R2.put(key, bytes, {
         httpMetadata: { contentType: isVideo ? (message.video.mime_type || "video/mp4") : "image/jpeg" },
-        customMetadata: { chatId, fileUniqueId: media.file_unique_id || "", mediaType: isVideo ? "video" : "photo" }
+        customMetadata: { chatId, fileUniqueId: media.file_unique_id || "", mediaType: isVideo ? "video" : "photo", index: String(index) }
       });
-      await env.PRESETS.put(`media:${chatId}`, key);
-      await env.PRESETS.put(`state:${chatId}`, "media_saved");
-      await send("✅ MEDIA BERHASIL DISIMPAN DI STORAGE APHROVAA! 💜\n\nPipeline render otomatis belum tersambung ke runner GitHub Actions, jadi MP4 belum bisa dibuat dari chat ini. File preset dan media sudah tersimpan.");
+      counts[kind] = index;
+      await env.PRESETS.put(`media-counts:${chatId}`, JSON.stringify(counts));
+      const remainingPhotos = Math.max(0, Number(requirements.photos || 0) - counts.photos);
+      const remainingVideos = Math.max(0, Number(requirements.videos || 0) - counts.videos);
+      if (!remainingPhotos && !remainingVideos) {
+        await env.PRESETS.put(`state:${chatId}`, "media_saved");
+        await send(`✅ SEMUA MEDIA BERHASIL DISIMPAN! 💜\n\nFoto: ${counts.photos}/${requirements.photos}\nVideo: ${counts.videos}/${requirements.videos}\n\nPipeline render otomatis belum tersambung ke runner, jadi MP4 belum dibuat.`);
+      } else {
+        const left = [];
+        if (remainingPhotos) left.push(`${remainingPhotos} foto lagi`);
+        if (remainingVideos) left.push(`${remainingVideos} video lagi`);
+        await send(`✅ ${isVideo ? "Video" : "Foto"} ${index} berhasil disimpan.\n\nProgress: foto ${counts.photos}/${requirements.photos}, video ${counts.videos}/${requirements.videos}.\nMasih perlu: ${left.join(" dan ")}.`);
+      }
       return new Response("OK");
     }
 
