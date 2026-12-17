@@ -77,7 +77,14 @@ engine_source = engine.read_text(encoding="utf-8")
 # Native DesktopNative.setScene parses the XML before media loading. Strip empty
 # Alight Motion placeholders from the serialized scene before handing it to JNI.
 old_scene = '        val error = DesktopNative.setScene(handle, prepare(value.node).toXml())\n'
-new_scene = '''        val sceneXml = prepare(value.node).toXml().replace(
+new_scene = '''        // The native C++ parser only marks imported Alight Motion layers when
+        // the root carries alightImport="true". Kotlin detects older exports via
+        // amver, so propagate that fact before handing the scene to JNI.
+        val preparedNode = prepare(value.node)
+        val importedNode = if (value.fromAlight && preparedNode["alightImport"] != "true") {
+            preparedNode.with("alightImport", "true")
+        } else preparedNode
+        val sceneXml = importedNode.toXml().replace(
             Regex("""\s+[\w:-]+\s*=\s*(['\"])amproj:null\1""", RegexOption.IGNORE_CASE),
             "",
         )
