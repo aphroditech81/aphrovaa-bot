@@ -92,6 +92,7 @@ export default {
       if (url.pathname === "/__job/fail" && request.method === "POST") {
         let body; try { body = await request.json(); } catch { body = {}; }
         const messageId = await env.PRESETS.get("render-message:" + chatId);
+        await env.PRESETS.put("state:" + chatId,"render_failed");
         const failure = "❌ Render gagal: " + String(body.error || "Unknown error").slice(0,700);
         if (messageId) await fetch("https://api.telegram.org/bot" + token + "/editMessageText",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({chat_id:chatId,message_id:Number(messageId),text:failure})});
         else await fetch("https://api.telegram.org/bot" + token + "/sendMessage",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({chat_id:chatId,text:failure})});
@@ -144,6 +145,49 @@ export default {
       await send("💜 Selamat datang di APHROVAA!\n\nKirim preset XML atau link Alight Motion. Setelah itu kirim foto/video yang ingin dipakai.");
       return new Response("OK");
     }
+    if (command === "/render") {
+      const state = await env.PRESETS.get("state:" + chatId);
+      const type = await env.PRESETS.get("preset-type:" + chatId);
+      if (type !== "xml") {
+        await send("⚠️ Render otomatis membutuhkan file preset XML. Link Alight Motion belum bisa dikonversi otomatis.");
+        return new Response("OK");
+      }
+      if (state === "render_queued") {
+        await send("⏳ Render preset ini sudah masuk antrean.");
+        return new Response("OK");
+      }
+      const requirements = JSON.parse(await env.PRESETS.get("media-requirements:" + chatId) || '{"photos":0,"videos":0}');
+      const counts = JSON.parse(await env.PRESETS.get("media-counts:" + chatId) || '{"photos":0,"videos":0}');
+      if (Number(counts.photos || 0) < Number(requirements.photos || 0) || Number(counts.videos || 0) < Number(requirements.videos || 0)) {
+        await send("⚠️ Media belum lengkap. Kirim semua foto/video yang diminta preset dulu.");
+        return new Response("OK");
+      }
+      const ghToken = (env.GITHUB_ACTIONS_TOKEN || "").trim();
+      if (!ghToken) {
+        await send("❌ GITHUB_ACTIONS_TOKEN belum terpasang.");
+        return new Response("OK");
+      }
+      const ticket = crypto.randomUUID();
+      await env.PRESETS.put("render-ticket:" + ticket, chatId, { expirationTtl: 1800 });
+      const dispatch = await fetch("https://api.github.com/repos/aphroditech81/aphrovaa-bot/actions/workflows/render.yml/dispatches", {
+        method:"POST",
+        headers:{"Accept":"application/vnd.github+json","Authorization":"Bearer " + ghToken,"X-GitHub-Api-Version":"2022-11-28","Content-Type":"application/json","User-Agent":"APHROVAA-Worker"},
+        body:JSON.stringify({ref:"main",inputs:{ticket}})
+      });
+      if (dispatch.status === 204) {
+        await env.PRESETS.put("state:" + chatId,"render_queued");
+        const sent = await fetch("https://api.telegram.org/bot" + token + "/sendMessage",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({chat_id:message.chat.id,text:"🎬 Render dimulai!\n\n⏳ Menyiapkan preset dan media..."})});
+        const data = await sent.json();
+        if (data.ok && data.result?.message_id) await env.PRESETS.put("render-message:" + chatId,String(data.result.message_id),{expirationTtl:86400});
+      } else {
+        await env.PRESETS.delete("render-ticket:" + ticket);
+        const detail = (await dispatch.text()).slice(0,250);
+        console.error("Manual render dispatch failed",dispatch.status,detail);
+        await send("❌ Gagal memulai render (GitHub HTTP " + dispatch.status + ").");
+      }
+      return new Response("OK");
+    }
+
     if (command === "/testgithub") {
       const ghToken = (env.GITHUB_ACTIONS_TOKEN || "").trim();
       if (!ghToken) {
