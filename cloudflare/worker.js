@@ -8,6 +8,9 @@ export default {
       if (!env.WEBHOOK_SETUP_SECRET || url.searchParams.get("key") !== env.WEBHOOK_SETUP_SECRET) {
         return new Response("Unauthorized", { status: 401 });
       }
+      const check = await fetch(`https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN}/getMe`);
+      const identity = await check.json();
+      if (!identity.ok) return Response.json({ ok: false, stage: "getMe", error_code: identity.error_code || check.status, description: identity.description || "Telegram token check failed" }, { status: 502 });
       const webhookUrl = "https://aphrovaa-bot.aphroditecy18.workers.dev/";
       const result = await fetch(`https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN}/setWebhook`, {
         method: "POST",
@@ -15,7 +18,7 @@ export default {
         body: JSON.stringify({ url: webhookUrl, allowed_updates: ["message"] })
       });
       const data = await result.json();
-      return Response.json({ ok: Boolean(data.ok), description: data.description || "Webhook request completed" }, { status: data.ok ? 200 : 502 });
+      return Response.json({ ok: Boolean(data.ok), stage: "setWebhook", bot: identity.result?.username || null, error_code: data.error_code || null, description: data.description || "Webhook request completed" }, { status: data.ok ? 200 : 502 });
     }
     if (request.method === "GET") return new Response("APHROVAA BOT ONLINE 💜");
     if (request.method !== "POST") return new Response("Method Not Allowed", { status: 405 });
