@@ -106,6 +106,17 @@ if old_used in engine_source:
 elif '"amproj:null"' not in engine_source:
     raise SystemExit("Could not find DesktopEngine used media block")
 
+old_iteration = '        (used + declared).forEach { (uri, video) ->\\n'
+new_iteration = '''        // Filter the merged map too: placeholders can survive in either source.
+        (used + declared).filterKeys { uri ->
+            uri.isNotBlank() && uri.trim() != "amproj:null" && uri.trim() != "null"
+        }.forEach { (uri, video) ->
+'''
+if old_iteration in engine_source:
+    engine_source = engine_source.replace(old_iteration, new_iteration, 1)
+elif 'filterKeys { uri ->' not in engine_source:
+    raise SystemExit("Could not find DesktopEngine merged media iteration")
+
 old_frame = """                source.frame(sourceTime)?.let { DesktopNative.setFrame(handle, uri, it.width, it.height, it.rgba) }
 """
 new_frame = """                val decoded = source.frame(sourceTime)
