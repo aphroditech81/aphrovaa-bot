@@ -204,6 +204,7 @@ jobs:
             <media uri="video://two" filename="two.mp4" type="video/mp4"/>
             <shape fillType="media" fillImage="photo://one"/>
             <shape fillType="media" fillVideo="video://two"/>
+            <shape value="amproj:null"/>
           </scene>
           XML
           python3 scripts/prepare-render-job.py /tmp/aphrovaa-media-test/preset.xml /tmp/aphrovaa-media-test
@@ -211,6 +212,7 @@ jobs:
           grep -q 'fillVideo="file://' /tmp/aphrovaa-media-test/preset.xml
           grep -q 'filename="input-photo-1.jpg"' /tmp/aphrovaa-media-test/preset.xml
           grep -q 'filename="input-video-1.mp4"' /tmp/aphrovaa-media-test/preset.xml
+          ! grep -q 'amproj:null' /tmp/aphrovaa-media-test/preset.xml
 
       - name: Validate AbsentMotion desktop render engine
         env:
