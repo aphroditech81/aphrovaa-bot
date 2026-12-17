@@ -32,6 +32,21 @@ branch = r'''        "--render-video" -> {
                         val image = engine.render(scene.frameTime(frame), width.coerceAtLeast(2), height.coerceAtLeast(2))
                         val file = frames.resolve("frame-%06d.png".format(frame))
                         check(ImageIO.write(image, "png", file)) { "Could not write frame $frame" }
+                        if (frame == 0 || frame == frameCount / 4 || frame == frameCount / 2 || frame == frameCount * 3 / 4 || frame == frameCount - 1) {
+                            val pixels = (image.raster.dataBuffer as java.awt.image.DataBufferInt).data
+                            var opaque = 0
+                            var nonBlack = 0
+                            var colored = 0
+                            for (pixel in pixels) {
+                                if ((pixel ushr 24) > 8) opaque++
+                                if ((pixel and 0x00ffffff) != 0) nonBlack++
+                                val red = (pixel ushr 16) and 255
+                                val green = (pixel ushr 8) and 255
+                                val blue = pixel and 255
+                                if (maxOf(red, green, blue) - minOf(red, green, blue) > 12) colored++
+                            }
+                            println("APHROVAA_PIXEL_STATS: frame=$frame opaque=$opaque nonBlack=$nonBlack colored=$colored total=${pixels.size} center=0x%08x".format(pixels[pixels.size / 2]))
+                        }
                         if (frame % 30 == 0 || frame == frameCount - 1) {
                             println("APHROVAA_PROGRESS:FRAMECOUNT:TOTAL".replace("FRAMECOUNT", (frame + 1).toString()).replace("TOTAL", frameCount.toString()))
                         }
