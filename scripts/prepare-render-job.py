@@ -76,17 +76,22 @@ def main():
                 parent.remove(node)
                 removed += 1
                 continue
-        for key in ("uri", "fillImage", "fillVideo"):
-            if key in node.attrib and is_empty_media_uri(node.attrib[key]):
+        # Parser aliases may come from other source attributes such as "value".
+        # Remove the sentinel from every attribute before Scene.parse sees it.
+        for key, value in list(node.attrib.items()):
+            if is_empty_media_uri(value):
                 node.attrib.pop(key, None)
                 removed += 1
+        if node.text and is_empty_media_uri(node.text):
+            node.text = None
+            removed += 1
 
     # Guard against a sentinel surviving under a different XML nesting structure.
     leftovers = [
         (node.tag, key, value)
         for node in root.iter()
         for key, value in node.attrib.items()
-        if key in {"uri", "fillImage", "fillVideo"} and is_empty_media_uri(value)
+        if is_empty_media_uri(value)
     ]
     if leftovers:
         raise SystemExit(f"Empty media URI sentinel remains after cleanup: {leftovers[:5]}")
