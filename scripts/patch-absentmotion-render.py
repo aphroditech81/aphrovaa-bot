@@ -56,5 +56,46 @@ branch = r'''        "--render-video" -> {
             return
         }
 '''
+# Make media-loading failures fatal instead of silently rendering an empty scene.
+engine = Path("AbsentMotion/pc/src/main/kotlin/app/absentmotion/pc/engine/DesktopEngine.kt")
+engine_source = engine.read_text(encoding="utf-8")
+old_media = """            val file = resolve(uri, base) ?: return@forEach
+            if (video) {
+                runCatching { videos[uri] = app.absentmotion.media.MediaEngine.current.videoSource(file) }
+            } else DesktopNative.setPicture(handle, uri, file.absolutePath, value.fromAlight)
+"""
+new_media = """            val file = resolve(uri, base)
+                ?: error("APHROVAA_MEDIA_MISSING: no local file for URI=$uri (base=$base repo=$repo)")
+            check(file.isFile && file.length() > 0) { "APHROVAA_MEDIA_EMPTY: $file" }
+            if (video) {
+                val source = app.absentmotion.media.MediaEngine.current.videoSource(file)
+                videos[uri] = source
+                println("APHROVAA_MEDIA_VIDEO_LOADED: $uri -> ${file.name} (${file.length()} bytes)")
+            } else {
+                check(DesktopNative.setPicture(handle, uri, file.absolutePath, value.fromAlight)) {
+                    "APHROVAA_MEDIA_IMAGE_DECODE_FAILED: URI=$uri file=$file"
+                }
+                println("APHROVAA_MEDIA_IMAGE_LOADED: $uri -> ${file.name} (${file.length()} bytes)")
+            }
+"""
+if old_media in engine_source:
+    engine_source = engine_source.replace(old_media, new_media, 1)
+elif "APHROVAA_MEDIA_MISSING" not in engine_source:
+    raise SystemExit("Could not find DesktopEngine media loading block")
+old_frame = """                source.frame(sourceTime)?.let { DesktopNative.setFrame(handle, uri, it.width, it.height, it.rgba) }
+"""
+new_frame = """                val decoded = source.frame(sourceTime)
+                    ?: error("APHROVAA_VIDEO_DECODE_FAILED: URI=$uri timeMs=$sourceTime")
+                check(DesktopNative.setFrame(handle, uri, decoded.width, decoded.height, decoded.rgba)) {
+                    "APHROVAA_VIDEO_FRAME_UPLOAD_FAILED: URI=$uri timeMs=$sourceTime"
+                }
+"""
+if old_frame in engine_source:
+    engine_source = engine_source.replace(old_frame, new_frame, 1)
+elif "APHROVAA_VIDEO_DECODE_FAILED" not in engine_source:
+    raise SystemExit("Could not find DesktopEngine video frame upload block")
+engine.write_text(engine_source, encoding="utf-8")
+print("Patched DesktopEngine media loading and decode validation")
+
 main.write_text(source.replace(needle, branch + needle, 1), encoding="utf-8")
 print("Injected --render-video into temporary AbsentMotion checkout")
