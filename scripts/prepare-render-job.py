@@ -24,8 +24,9 @@ def main():
     declarations = [node for node in root.iter() if node.tag.rsplit("}", 1)[-1] == "media"]
     for node in declarations:
         old_uri = node.attrib.get("uri", "")
-        kind = "video" if node.attrib.get("type", "").lower().startswith("video/") else "photo"
-        if not old_uri or not node.attrib.get("type", "").lower().startswith(("image/", "video/")):
+        media_type = node.attrib.get("type", "").lower()
+        kind = "video" if media_type.startswith("video/") else "photo"
+        if not old_uri or not media_type.startswith(("image/", "video/")):
             continue
         try:
             uploaded = next(queues[kind])
@@ -33,8 +34,14 @@ def main():
             raise SystemExit(f"Missing uploaded {kind} for preset media URI: {old_uri}")
         if not uploaded.is_file():
             raise SystemExit(f"Uploaded media is missing: {uploaded}")
+
         new_uri = uploaded.as_uri()
         replacements[old_uri] = (new_uri, kind, uploaded)
+        # Update the declaration immediately, before its original URI is replaced.
+        node.set("uri", new_uri)
+        node.set("filename", uploaded.name)
+        node.set("type", "video/mp4" if kind == "video" else ("image/png" if uploaded.suffix.lower() == ".png" else "image/jpeg"))
+        node.set("size", str(uploaded.stat().st_size))
 
     if not replacements:
         raise SystemExit("No image/video media declarations found in preset XML")
@@ -51,15 +58,6 @@ def main():
                     node.set("fillImage", new_uri)
                 else:
                     node.set(key, new_uri)
-
-    for node in declarations:
-        old_uri = node.attrib.get("uri", "")
-        if old_uri in replacements:
-            new_uri, kind, uploaded = replacements[old_uri]
-            node.set("uri", new_uri)
-            node.set("filename", uploaded.name)
-            node.set("type", "video/mp4" if kind == "video" else ("image/png" if uploaded.suffix.lower() == ".png" else "image/jpeg"))
-            node.set("size", str(uploaded.stat().st_size))
 
     tree.write(xml_path, encoding="utf-8", xml_declaration=True)
     print(f"Bound {len(replacements)} media files to preset XML")
