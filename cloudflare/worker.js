@@ -240,7 +240,7 @@ export default {
         }
         await env.PRESETS.put(`preset-link:${chatId}`, url.toString());
         await env.PRESETS.put(`preset-type:${chatId}`, "alight-link");
-        await env.PRESETS.put(`state:${chatId}`, "waiting_media");
+        await env.PRESETS.put(`state:${chatId}`, "link_saved");
         await send("🔗 LINK ALIGHT MOTION TERDETEKSI & TERSIMPAN.\n\nCatatan: link Alight Motion adalah Project Package untuk diimpor melalui aplikasi. Belum ada API publik resmi untuk mengubahnya menjadi XML di server, jadi konversi otomatis link → XML belum aktif.\n\nKirim foto/video untuk disimpan sebagai bahan edit.");
         return new Response("OK");
       }
