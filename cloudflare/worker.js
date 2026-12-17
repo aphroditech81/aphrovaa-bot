@@ -3,10 +3,10 @@ const MAX_MEDIA_BYTES = 20 * 1024 * 1024;
 
 function getMediaRequirements(xml) {
   const found = new Map();
-  for (const match of xml.matchAll(/<media\\b([^>]*)\\/?\\s*>/gi)) {
+  for (const match of xml.matchAll(/<media\b([^>]*)\/?\s*>/gi)) {
     const attrs = match[1];
-    const type = (attrs.match(/\\btype=["']([^"']+)["']/i)?.[1] || "").toLowerCase();
-    const uri = attrs.match(/\\buri=["']([^"']+)["']/i)?.[1] || attrs.match(/\\bfilename=["']([^"']+)["']/i)?.[1] || match[0];
+    const type = (attrs.match(/\btype=["']([^"']+)["']/i)?.[1] || "").toLowerCase();
+    const uri = attrs.match(/\buri=["']([^"']+)["']/i)?.[1] || attrs.match(/\bfilename=["']([^"']+)["']/i)?.[1] || match[0];
     if (type.startsWith("image/") || type.startsWith("video/")) found.set(uri, type.startsWith("video/") ? "video" : "photo");
   }
   const values = [...found.values()];
