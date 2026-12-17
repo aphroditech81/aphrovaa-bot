@@ -3,6 +3,20 @@ const MAX_MEDIA_BYTES = 20 * 1024 * 1024;
 
 export default {
   async fetch(request, env) {
+    const url = new URL(request.url);
+    if (url.pathname === "/__setup" && request.method === "GET") {
+      if (!env.WEBHOOK_SETUP_SECRET || url.searchParams.get("key") !== env.WEBHOOK_SETUP_SECRET) {
+        return new Response("Unauthorized", { status: 401 });
+      }
+      const webhookUrl = "https://aphrovaa-bot.aphroditecy18.workers.dev/";
+      const result = await fetch(`https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN}/setWebhook`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ url: webhookUrl, allowed_updates: ["message"] })
+      });
+      const data = await result.json();
+      return Response.json({ ok: Boolean(data.ok), description: data.description || "Webhook request completed" }, { status: data.ok ? 200 : 502 });
+    }
     if (request.method === "GET") return new Response("APHROVAA BOT ONLINE 💜");
     if (request.method !== "POST") return new Response("Method Not Allowed", { status: 405 });
 
