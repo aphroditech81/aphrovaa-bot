@@ -216,7 +216,7 @@ export default {
     }
 
     if (command === "/help") {
-      await send("📌 APHROVAA\n/start — mulai\n/help — bantuan\n\nFormat preset: file .xml atau link Alight Motion. Media: foto/video Telegram (maks. 20 MB).");
+      await send("📌 APHROVAA\n/start — mulai\n/render — render ulang preset XML yang media-nya sudah lengkap\n/help — bantuan\n\nFormat preset: file .xml atau link Alight Motion. Media: foto/video Telegram (maks. 20 MB).");
       return new Response("OK");
     }
 
