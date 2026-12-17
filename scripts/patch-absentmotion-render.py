@@ -61,7 +61,7 @@ engine = Path("AbsentMotion/pc/src/main/kotlin/app/absentmotion/pc/engine/Deskto
 engine_source = engine.read_text(encoding="utf-8")
 # Audio declarations are not still images; only register media the desktop renderer supports.
 old_declared = '        val declared = value.media.associate { it.uri to (it.node["type"] ?: "").startsWith("video/") }\n'
-new_declared = '        val declared = value.media.filter {\n            val type = it.node["type"].orEmpty()\n            type.startsWith("image/") || type.startsWith("video/")\n        }.associate { it.uri to it.node["type"].orEmpty().startsWith("video/") }\n'
+new_declared = '        val declared = value.media.filter {\n            val type = it.node["type"].orEmpty()\n            !it.uri.isNullOrBlank() && it.uri != "amproj:null" && (type.startsWith("image/") || type.startsWith("video/"))\n        }.associate { it.uri to it.node["type"].orEmpty().startsWith("video/") }\n'
 if old_declared in engine_source:
     engine_source = engine_source.replace(old_declared, new_declared, 1)
 elif "value.media.filter" not in engine_source:
