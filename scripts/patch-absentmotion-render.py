@@ -89,6 +89,21 @@ if old_media in engine_source:
     engine_source = engine_source.replace(old_media, new_media, 1)
 elif "APHROVAA_MEDIA_MISSING" not in engine_source:
     raise SystemExit("Could not find DesktopEngine media loading block")
+old_used = '        val used = value.layers.flatMap { l -> listOfNotNull(l.node["fillImage"]?.let { it to false }, l.node["fillVideo"]?.let { it to true }) }.toMap()\\n'
+new_used = '''        // Alight Motion may leave empty media slots as the sentinel URI "amproj:null".
+        // They are placeholders, not files to load; ignore them while resolving actual assets.
+        val used = value.layers.flatMap { l ->
+            listOfNotNull(
+                l.node["fillImage"]?.takeUnless { it.isBlank() || it == "amproj:null" }?.let { it to false },
+                l.node["fillVideo"]?.takeUnless { it.isBlank() || it == "amproj:null" }?.let { it to true },
+            )
+        }.toMap()
+'''
+if old_used in engine_source:
+    engine_source = engine_source.replace(old_used, new_used, 1)
+elif '"amproj:null"' not in engine_source:
+    raise SystemExit("Could not find DesktopEngine used media block")
+
 old_frame = """                source.frame(sourceTime)?.let { DesktopNative.setFrame(handle, uri, it.width, it.height, it.rgba) }
 """
 new_frame = """                val decoded = source.frame(sourceTime)
