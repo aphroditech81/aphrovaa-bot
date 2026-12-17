@@ -181,6 +181,25 @@ jobs:
           python3 scripts/patch-absentmotion-render.py
           grep -q '"--render-video" ->' AbsentMotion/pc/src/main/kotlin/app/absentmotion/pc/Main.kt
 
+      - name: Test preset media URI binding
+        run: |
+          mkdir -p /tmp/aphrovaa-media-test
+          printf 'photo-bytes' > /tmp/aphrovaa-media-test/input-photo-1.jpg
+          printf 'video-bytes' > /tmp/aphrovaa-media-test/input-video-1.mp4
+          cat > /tmp/aphrovaa-media-test/preset.xml <<'XML'
+          <scene width="720" height="1280" fps="30" totalTime="1000">
+            <media uri="photo://one" filename="one.jpg" type="image/jpeg"/>
+            <media uri="video://two" filename="two.mp4" type="video/mp4"/>
+            <shape fillType="media" fillImage="photo://one"/>
+            <shape fillType="media" fillVideo="video://two"/>
+          </scene>
+          XML
+          python3 scripts/prepare-render-job.py /tmp/aphrovaa-media-test/preset.xml /tmp/aphrovaa-media-test
+          grep -q 'fillImage="file://' /tmp/aphrovaa-media-test/preset.xml
+          grep -q 'fillVideo="file://' /tmp/aphrovaa-media-test/preset.xml
+          grep -q 'filename="input-photo-1.jpg"' /tmp/aphrovaa-media-test/preset.xml
+          grep -q 'filename="input-video-1.mp4"' /tmp/aphrovaa-media-test/preset.xml
+
       - name: Validate AbsentMotion desktop render engine
         env:
           FFAMP_DEPS: ${{ github.workspace }}/AbsentMotion/third_party/ffamp-install
