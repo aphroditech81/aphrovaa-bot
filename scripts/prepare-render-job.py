@@ -1,8 +1,15 @@
 #!/usr/bin/env python3
-"""Bind uploaded APHROVAA media files to the media URIs declared by an Alight Motion XML preset."""
+"""Bind uploaded APHROVAA media files to an Alight Motion XML preset and remove empty media-slot sentinels."""
 from pathlib import Path
 import argparse
 import xml.etree.ElementTree as ET
+
+
+EMPTY_MEDIA_URIS = {"amproj:null", "null"}
+
+
+def is_empty_media_uri(value):
+    return value is None or value.strip().lower() in EMPTY_MEDIA_URIS
 
 
 def main():
@@ -26,18 +33,17 @@ def main():
         old_uri = node.attrib.get("uri", "")
         media_type = node.attrib.get("type", "").lower()
         kind = "video" if media_type.startswith("video/") else "photo"
-        if not old_uri or not media_type.startswith(("image/", "video/")):
+        if is_empty_media_uri(old_uri) or not media_type.startswith(("image/", "video/")):
             continue
         try:
             uploaded = next(queues[kind])
         except StopIteration:
             raise SystemExit(f"Missing uploaded {kind} for preset media URI: {old_uri}")
-        if not uploaded.is_file():
-            raise SystemExit(f"Uploaded media is missing: {uploaded}")
+        if not uploaded.is_file() or uploaded.stat().st_size <= 0:
+            raise SystemExit(f"Uploaded media is missing or empty: {uploaded}")
 
         new_uri = uploaded.as_uri()
         replacements[old_uri] = (new_uri, kind, uploaded)
-        # Update the declaration immediately, before its original URI is replaced.
         node.set("uri", new_uri)
         node.set("filename", uploaded.name)
         node.set("type", "video/mp4" if kind == "video" else ("image/png" if uploaded.suffix.lower() == ".png" else "image/jpeg"))
@@ -59,8 +65,34 @@ def main():
                 else:
                     node.set(key, new_uri)
 
+    # Alight Motion exports unused media slots as amproj:null. They are not assets.
+    # Remove those declarations and layer references before Scene.parse/renderer setup.
+    parents = {child: parent for parent in root.iter() for child in parent}
+    removed = 0
+    for node in list(root.iter()):
+        if node.tag.rsplit("}", 1)[-1] == "media" and is_empty_media_uri(node.attrib.get("uri")):
+            parent = parents.get(node)
+            if parent is not None:
+                parent.remove(node)
+                removed += 1
+                continue
+        for key in ("uri", "fillImage", "fillVideo"):
+            if key in node.attrib and is_empty_media_uri(node.attrib[key]):
+                node.attrib.pop(key, None)
+                removed += 1
+
+    # Guard against a sentinel surviving under a different XML nesting structure.
+    leftovers = [
+        (node.tag, key, value)
+        for node in root.iter()
+        for key, value in node.attrib.items()
+        if key in {"uri", "fillImage", "fillVideo"} and is_empty_media_uri(value)
+    ]
+    if leftovers:
+        raise SystemExit(f"Empty media URI sentinel remains after cleanup: {leftovers[:5]}")
+
     tree.write(xml_path, encoding="utf-8", xml_declaration=True)
-    print(f"Bound {len(replacements)} media files to preset XML")
+    print(f"Bound {len(replacements)} media files to preset XML; removed {removed} empty media placeholders")
 
 
 if __name__ == "__main__":
