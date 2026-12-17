@@ -137,10 +137,12 @@ elif 'filterKeys { uri ->' not in engine_source:
 
 old_frame = """                source.frame(sourceTime)?.let { DesktopNative.setFrame(handle, uri, it.width, it.height, it.rgba) }
 """
-new_frame = """                val decoded = source.frame(sourceTime)
-                    ?: error("APHROVAA_VIDEO_DECODE_FAILED: URI=$uri timeMs=$sourceTime")
-                check(DesktopNative.setFrame(handle, uri, decoded.width, decoded.height, decoded.rgba)) {
-                    "APHROVAA_VIDEO_FRAME_UPLOAD_FAILED: URI=$uri timeMs=$sourceTime"
+new_frame = """                // A clip can outlast its decodable source by a frame due to rounded timing.
+                // Keep the last successfully uploaded frame instead of aborting the whole render.
+                source.frame(sourceTime)?.let { decoded ->
+                    check(DesktopNative.setFrame(handle, uri, decoded.width, decoded.height, decoded.rgba)) {
+                        "APHROVAA_VIDEO_FRAME_UPLOAD_FAILED: URI=$uri timeMs=$sourceTime"
+                    }
                 }
 """
 if old_frame in engine_source:
