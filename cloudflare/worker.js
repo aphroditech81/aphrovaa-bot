@@ -16,6 +16,89 @@ function getMediaRequirements(xml) {
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+    if (url.pathname.startsWith("/__job/")) {
+      const token = (env.TELEGRAM_BOT_TOKEN || "").trim();
+      const json = (data, status=200) => Response.json(data, { status });
+      if (!env.PRESETS || !env.APHROVAA_R2 || !env.WEBHOOK_SETUP_SECRET) return json({error:"Worker bindings missing"},500);
+      if (url.pathname === "/__job/start" && request.method === "POST") {
+        let body; try { body = await request.json(); } catch { return json({error:"Invalid JSON"},400); }
+        const ticket = String(body.ticket || "");
+        if (!ticket || ticket.length > 100) return json({error:"Invalid ticket"},400);
+        const chatId = await env.PRESETS.get("render-ticket:" + ticket);
+        if (!chatId) return json({error:"Ticket expired or already used"},401);
+        await env.PRESETS.delete("render-ticket:" + ticket);
+        const session = crypto.randomUUID() + crypto.randomUUID();
+        await env.PRESETS.put("render-session:" + session, chatId, { expirationTtl: 7200 });
+        return json({session,chat_id:chatId});
+      }
+      const auth = (request.headers.get("authorization") || "").replace(/^Bearer\s+/i,"");
+      const chatId = url.searchParams.get("chat_id") || "";
+      const sessionChat = auth ? await env.PRESETS.get("render-session:" + auth) : null;
+      if (!sessionChat || !chatId || sessionChat !== chatId) return json({error:"Unauthorized"},401);
+      if (url.pathname === "/__job/manifest" && request.method === "GET") {
+        const requirements = JSON.parse(await env.PRESETS.get("media-requirements:" + chatId) || '{"photos":0,"videos":0}');
+        const counts = JSON.parse(await env.PRESETS.get("media-counts:" + chatId) || '{"photos":0,"videos":0}');
+        return json({chat_id:chatId,requirements,counts});
+      }
+      if (url.pathname === "/__job/preset" && request.method === "GET") {
+        const object = await env.APHROVAA_R2.get("presets/" + chatId + "/preset.xml");
+        if (!object) return json({error:"Preset XML not found"},404);
+        return new Response(object.body,{headers:{"content-type":"application/xml"}});
+      }
+      if (url.pathname === "/__job/media" && request.method === "GET") {
+        const kind = url.searchParams.get("kind");
+        const index = Number(url.searchParams.get("index"));
+        if (!["photo","video"].includes(kind) || !Number.isInteger(index) || index < 1 || index > 20) return json({error:"Invalid media selector"},400);
+        const ext = kind === "video" ? "mp4" : "jpg";
+        const object = await env.APHROVAA_R2.get("jobs/" + chatId + "/input-" + kind + "-" + index + "." + ext);
+        if (!object) return json({error:"Media not found"},404);
+        return new Response(object.body,{headers:{"content-type":kind === "video" ? "video/mp4" : "image/jpeg"}});
+      }
+      if (url.pathname === "/__job/progress" && request.method === "POST") {
+        let body; try { body = await request.json(); } catch { return json({error:"Invalid JSON"},400); }
+        const messageText = String(body.text || "🎬 Render sedang berjalan...").slice(0,3500);
+        const messageId = await env.PRESETS.get("render-message:" + chatId);
+        const method = messageId ? "editMessageText" : "sendMessage";
+        const payload = messageId ? {chat_id:chatId,message_id:Number(messageId),text:messageText} : {chat_id:chatId,text:messageText};
+        const sent = await fetch("https://api.telegram.org/bot" + token + "/" + method,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(payload)});
+        const data = await sent.json();
+        if (!data.ok) return json({error:data.description || "Telegram progress update failed"},502);
+        if (!messageId && data.result?.message_id) await env.PRESETS.put("render-message:" + chatId,String(data.result.message_id),{expirationTtl:86400});
+        return json({ok:true});
+      }
+      if (url.pathname === "/__job/result" && request.method === "POST") {
+        const bytes = await request.arrayBuffer();
+        if (!bytes.byteLength) return json({error:"Empty MP4"},400);
+        const key = "jobs/" + chatId + "/output.mp4";
+        await env.APHROVAA_R2.put(key,bytes,{httpMetadata:{contentType:"video/mp4"},customMetadata:{chatId,source:"github-actions-render"}});
+        const form = new FormData();
+        form.append("chat_id",chatId);
+        form.append("caption","💜 APHROVAA selesai merender preset kamu!");
+        form.append("supports_streaming","true");
+        form.append("video",new Blob([bytes],{type:"video/mp4"}),"aphrovaa.mp4");
+        const sent = await fetch("https://api.telegram.org/bot" + token + "/sendVideo",{method:"POST",body:form});
+        const data = await sent.json();
+        if (!data.ok) {
+          const messageId = await env.PRESETS.get("render-message:" + chatId);
+          if (messageId) await fetch("https://api.telegram.org/bot" + token + "/editMessageText",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({chat_id:chatId,message_id:Number(messageId),text:"❌ MP4 sudah dibuat, tetapi Telegram gagal mengirim video: " + String(data.description || "unknown error").slice(0,500)})});
+          return json({error:data.description || "Telegram sendVideo failed",stored:key},502);
+        }
+        await env.PRESETS.put("state:" + chatId,"rendered");
+        const messageId = await env.PRESETS.get("render-message:" + chatId);
+        if (messageId) await fetch("https://api.telegram.org/bot" + token + "/deleteMessage",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({chat_id:chatId,message_id:Number(messageId)})});
+        await env.PRESETS.delete("render-message:" + chatId);
+        return json({ok:true,key});
+      }
+      if (url.pathname === "/__job/fail" && request.method === "POST") {
+        let body; try { body = await request.json(); } catch { body = {}; }
+        const messageId = await env.PRESETS.get("render-message:" + chatId);
+        const failure = "❌ Render gagal: " + String(body.error || "Unknown error").slice(0,700);
+        if (messageId) await fetch("https://api.telegram.org/bot" + token + "/editMessageText",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({chat_id:chatId,message_id:Number(messageId),text:failure})});
+        else await fetch("https://api.telegram.org/bot" + token + "/sendMessage",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({chat_id:chatId,text:failure})});
+        return json({ok:true});
+      }
+      return json({error:"Not found"},404);
+    }
     if (url.pathname === "/__setup" && request.method === "GET") {
       if (!env.WEBHOOK_SETUP_SECRET || url.searchParams.get("key") !== env.WEBHOOK_SETUP_SECRET) {
         return new Response("Unauthorized", { status: 401 });
@@ -211,8 +294,31 @@ export default {
       const remainingPhotos = Math.max(0, Number(requirements.photos || 0) - counts.photos);
       const remainingVideos = Math.max(0, Number(requirements.videos || 0) - counts.videos);
       if (!remainingPhotos && !remainingVideos) {
-        await env.PRESETS.put(`state:${chatId}`, "media_saved");
-        await send(`✅ SEMUA MEDIA BERHASIL DISIMPAN! 💜\n\nFoto: ${counts.photos}/${requirements.photos}\nVideo: ${counts.videos}/${requirements.videos}\n\nPipeline render otomatis belum tersambung ke runner, jadi MP4 belum dibuat.`);
+        await env.PRESETS.put("state:" + chatId, "render_queued");
+        const ticket = crypto.randomUUID();
+        await env.PRESETS.put("render-ticket:" + ticket, chatId, { expirationTtl: 1800 });
+        const ghToken = (env.GITHUB_ACTIONS_TOKEN || "").trim();
+        if (!ghToken) {
+          await env.PRESETS.put("state:" + chatId, "media_saved");
+          await send("❌ Media lengkap, tetapi GitHub Actions belum terhubung.");
+          return new Response("OK");
+        }
+        const dispatch = await fetch("https://api.github.com/repos/aphroditech81/aphrovaa-bot/actions/workflows/render.yml/dispatches", {
+          method:"POST",
+          headers:{"Accept":"application/vnd.github+json","Authorization":"Bearer " + ghToken,"X-GitHub-Api-Version":"2022-11-28","Content-Type":"application/json","User-Agent":"APHROVAA-Worker"},
+          body:JSON.stringify({ref:"main",inputs:{ticket}})
+        });
+        if (dispatch.status === 204) {
+          const sent = await fetch("https://api.telegram.org/bot" + token + "/sendMessage",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({chat_id:message.chat.id,text:"🎬 Semua media sudah lengkap! APHROVAA sedang menyiapkan render...\n\n⏳ Menyiapkan preset dan media."})});
+          const data = await sent.json();
+          if (data.ok && data.result?.message_id) await env.PRESETS.put("render-message:" + chatId,String(data.result.message_id),{expirationTtl:86400});
+        } else {
+          await env.PRESETS.delete("render-ticket:" + ticket);
+          await env.PRESETS.put("state:" + chatId, "media_saved");
+          const detail = (await dispatch.text()).slice(0,300);
+          console.error("Render workflow dispatch failed",dispatch.status,detail);
+          await send("❌ Gagal memulai render (GitHub HTTP " + dispatch.status + "). Media tetap tersimpan.");
+        }
       } else {
         const left = [];
         if (remainingPhotos) left.push(`${remainingPhotos} foto lagi`);
