@@ -89,7 +89,7 @@ if old_media in engine_source:
     engine_source = engine_source.replace(old_media, new_media, 1)
 elif "APHROVAA_MEDIA_MISSING" not in engine_source:
     raise SystemExit("Could not find DesktopEngine media loading block")
-old_used = '        val used = value.layers.flatMap { l -> listOfNotNull(l.node["fillImage"]?.let { it to false }, l.node["fillVideo"]?.let { it to true }) }.toMap()\\n'
+old_used = '        val used = value.layers.flatMap { l -> listOfNotNull(l.node["fillImage"]?.let { it to false }, l.node["fillVideo"]?.let { it to true }) }.toMap()\n'
 new_used = '''        // Alight Motion may leave empty media slots as the sentinel URI "amproj:null".
         // They are placeholders, not files to load; ignore them while resolving actual assets.
         val used = value.layers.flatMap { l ->
