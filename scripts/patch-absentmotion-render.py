@@ -71,7 +71,9 @@ old_media = """            val file = resolve(uri, base) ?: return@forEach
                 runCatching { videos[uri] = app.absentmotion.media.MediaEngine.current.videoSource(file) }
             } else DesktopNative.setPicture(handle, uri, file.absolutePath, value.fromAlight)
 """
-new_media = """            val file = resolve(uri, base)
+new_media = """            // Ignore empty Alight Motion media-slot sentinels before resolving files.
+            if (uri.isBlank() || uri.trim() == "amproj:null" || uri.trim() == "null") return@forEach
+            val file = resolve(uri, base)
                 ?: error("APHROVAA_MEDIA_MISSING: no local file for URI=$uri (base=$base repo=$repo)")
             check(file.isFile && file.length() > 0) { "APHROVAA_MEDIA_EMPTY: $file" }
             if (video) {
