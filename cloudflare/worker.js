@@ -152,10 +152,7 @@ export default {
         await send("⚠️ Render otomatis membutuhkan file preset XML. Link Alight Motion belum bisa dikonversi otomatis.");
         return new Response("OK");
       }
-      if (state === "render_queued") {
-        await send("⏳ Render preset ini sudah masuk antrean.");
-        return new Response("OK");
-      }
+      // A manual /render is an explicit retry, even if an earlier attempt left a stale queued state.
       const requirements = JSON.parse(await env.PRESETS.get("media-requirements:" + chatId) || '{"photos":0,"videos":0}');
       const counts = JSON.parse(await env.PRESETS.get("media-counts:" + chatId) || '{"photos":0,"videos":0}');
       if (Number(counts.photos || 0) < Number(requirements.photos || 0) || Number(counts.videos || 0) < Number(requirements.videos || 0)) {
