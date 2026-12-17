@@ -61,9 +61,9 @@ engine = Path("AbsentMotion/pc/src/main/kotlin/app/absentmotion/pc/engine/Deskto
 engine_source = engine.read_text(encoding="utf-8")
 # Native DesktopNative.setScene parses the XML before media loading. Strip empty
 # Alight Motion placeholders from the serialized scene before handing it to JNI.
-old_scene = '        val error = DesktopNative.setScene(handle, prepare(value.node).toXml())\\n'
+old_scene = '        val error = DesktopNative.setScene(handle, prepare(value.node).toXml())\n'
 new_scene = '''        val sceneXml = prepare(value.node).toXml().replace(
-            Regex("""\\\\s+[\\\\w:-]+\\\\s*=\\\\s*(['\\\"])amproj:null\\\\1""", RegexOption.IGNORE_CASE),
+            Regex("""\s+[\w:-]+\s*=\s*(['\"])amproj:null\1""", RegexOption.IGNORE_CASE),
             "",
         )
         val error = DesktopNative.setScene(handle, sceneXml)
