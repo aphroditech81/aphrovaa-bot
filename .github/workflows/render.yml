@@ -259,14 +259,14 @@ jobs:
             echo "Usage: run-render input.xml output.mp4" >&2
             exit 2
           fi
-          exec java \\
-            -Djava.awt.headless=true \\
-            -Dam.assets="$ROOT/resources/assets" \\
-            -Dam.bgmodel="$ROOT/resources/assets/absent_bg.abg" \\
-            -Dam.native="$ROOT/resources/libamdesktop.so" \\
-            -Dam.repo="$ROOT" \\
-            -Dskiko.data.path="$ROOT/skiko" \\
-            -cp "$ROOT/app:$ROOT/lib/*" \\
+          exec java \
+            -Djava.awt.headless=true \
+            -Dam.assets="$ROOT/resources/assets" \
+            -Dam.bgmodel="$ROOT/resources/assets/absent_bg.abg" \
+            -Dam.native="$ROOT/resources/libamdesktop.so" \
+            -Dam.repo="$ROOT" \
+            -Dskiko.data.path="$ROOT/skiko" \
+            -cp "$ROOT/app:$ROOT/lib/*" \
             app.absentmotion.pc.MainKt --render-video "$1" "$2"
           RUNNER
           chmod +x build/aphrovaa-runtime/run-render
