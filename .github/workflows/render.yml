@@ -210,10 +210,50 @@ jobs:
           test -f build/app-resources/common/libamdesktop.so
           test -d build/app-resources/common/assets/effects
 
+      - name: Package standalone APHROVAA render runner
+        env:
+          FFAMP_DEPS: ${{ github.workspace }}/AbsentMotion/third_party/ffamp-install
+          AM_SOFTWARE_RENDER: "1"
+        run: |
+          cd AbsentMotion/pc
+          cat >> build.gradle.kts <<'GRADLE'
+
+          tasks.register<Sync>("prepareAphrovaaRuntime") {
+              dependsOn("classes", "prepareResources")
+              into(layout.buildDirectory.dir("aphrovaa-runtime"))
+              from(sourceSets.main.get().output) { into("app") }
+              from(configurations.runtimeClasspath.get().filter { it.isFile }) { into("lib") }
+              from(layout.buildDirectory.dir("app-resources/common")) { into("resources") }
+          }
+          GRADLE
+          xvfb-run -a ./gradlew --no-daemon prepareAphrovaaRuntime
+          cat > build/aphrovaa-runtime/run-render <<'RUNNER'
+          #!/usr/bin/env bash
+          set -euo pipefail
+          ROOT="$(cd "$(dirname "$0")" && pwd)"
+          if [[ "$#" -ne 2 ]]; then
+            echo "Usage: run-render input.xml output.mp4" >&2
+            exit 2
+          fi
+          exec java \\
+            -Djava.awt.headless=true \\
+            -Dam.assets="$ROOT/resources/assets" \\
+            -Dam.bgmodel="$ROOT/resources/assets/absent_bg.abg" \\
+            -Dam.native="$ROOT/resources/libamdesktop.so" \\
+            -Dam.repo="$ROOT" \\
+            -Dskiko.data.path="$ROOT/skiko" \\
+            -cp "$ROOT/app:$ROOT/lib/*" \\
+            app.absentmotion.pc.MainKt --render-video "$1" "$2"
+          RUNNER
+          chmod +x build/aphrovaa-runtime/run-render
+          test -s build/aphrovaa-runtime/run-render
+          test -f build/aphrovaa-runtime/resources/libamdesktop.so
+          test -d build/aphrovaa-runtime/lib
+
       - name: Upload render engine runtime
         uses: actions/upload-artifact@v4
         with:
           name: aphrovaa-render-engine-linux-x64
-          path: AbsentMotion/pc/build/app-resources/common/
+          path: AbsentMotion/pc/build/aphrovaa-runtime/
           if-no-files-found: error
           retention-days: 7
