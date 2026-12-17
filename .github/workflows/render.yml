@@ -3,6 +3,11 @@ name: APHROVAA Render Engine
 
 on:
   workflow_dispatch:
+    inputs:
+      ticket:
+        description: "One-time APHROVAA render ticket"
+        required: false
+        type: string
 
 jobs:
   prepare:
@@ -276,3 +281,80 @@ jobs:
           path: AbsentMotion/pc/build/aphrovaa-runtime/
           if-no-files-found: error
           retention-days: 7
+
+  render:
+    name: Render Telegram preset and return MP4
+    needs: prepare
+    if: \${{ inputs.ticket != '' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - name: Checkout APHROVAA
+        uses: actions/checkout@v4
+
+      - name: Download render engine
+        uses: actions/download-artifact@v4
+        with:
+          name: aphrovaa-render-engine-linux-x64
+          path: engine
+
+      - name: Prepare render job
+        env:
+          APHROVAA_BASE_URL: https://aphrovaa-bot.aphroditecy18.workers.dev
+          APHROVAA_TICKET: \${{ inputs.ticket }}
+        run: |
+          set -Eeuo pipefail
+          chmod +x engine/run-render
+          SESSION_JSON="$(curl --fail --silent --show-error -X POST "$APHROVAA_BASE_URL/__job/start" \
+            -H 'content-type: application/json' \
+            --data "$(jq -nc --arg ticket "$APHROVAA_TICKET" '{ticket:$ticket}')")"
+          echo "$SESSION_JSON" > /tmp/aphrovaa-session.json
+          SESSION="$(jq -r .session /tmp/aphrovaa-session.json)"
+          CHAT_ID="$(jq -r .chat_id /tmp/aphrovaa-session.json)"
+          test -n "$SESSION"
+          test -n "$CHAT_ID"
+          echo "APHROVAA_SESSION=$SESSION" >> "$GITHUB_ENV"
+          echo "APHROVAA_CHAT_ID=$CHAT_ID" >> "$GITHUB_ENV"
+          echo "APHROVAA_BASE_URL=$APHROVAA_BASE_URL" >> "$GITHUB_ENV"
+          curl --fail --silent --show-error "$APHROVAA_BASE_URL/__job/manifest?chat_id=$CHAT_ID" \
+            -H "Authorization: Bearer $SESSION" -o /tmp/aphrovaa-manifest.json
+          mkdir -p job-media
+          curl --fail --silent --show-error "$APHROVAA_BASE_URL/__job/preset?chat_id=$CHAT_ID" \
+            -H "Authorization: Bearer $SESSION" -o job-media/preset.xml
+          PHOTOS="$(jq -r '.requirements.photos // 0' /tmp/aphrovaa-manifest.json)"
+          VIDEOS="$(jq -r '.requirements.videos // 0' /tmp/aphrovaa-manifest.json)"
+          for i in $(seq 1 "$PHOTOS"); do
+            curl --fail --silent --show-error "$APHROVAA_BASE_URL/__job/media?chat_id=$CHAT_ID&kind=photo&index=$i" \
+              -H "Authorization: Bearer $SESSION" -o "job-media/input-photo-$i.jpg"
+          done
+          for i in $(seq 1 "$VIDEOS"); do
+            curl --fail --silent --show-error "$APHROVAA_BASE_URL/__job/media?chat_id=$CHAT_ID&kind=video&index=$i" \
+              -H "Authorization: Bearer $SESSION" -o "job-media/input-video-$i.mp4"
+          done
+          curl --fail --silent --show-error -X POST "$APHROVAA_BASE_URL/__job/progress?chat_id=$CHAT_ID" \
+            -H "Authorization: Bearer $SESSION" -H 'content-type: application/json' \
+            --data '{"text":"📦 Preset dan semua media berhasil diunduh.\n\n🧩 Menyiapkan media ke dalam project..."}'
+
+      - name: Bind uploaded media to preset
+        run: |
+          set -Eeuo pipefail
+          python3 scripts/prepare-render-job.py job-media/preset.xml job-media
+          test -s job-media/preset.xml
+
+      - name: Render MP4
+        run: |
+          set -Eeuo pipefail
+          trap 'code=$?; curl -sS -X POST "$APHROVAA_BASE_URL/__job/fail?chat_id=$APHROVAA_CHAT_ID" -H "Authorization: Bearer $APHROVAA_SESSION" -H "content-type: application/json" --data "$(jq -nc --arg error "Render step failed (exit $code)" "{error:$error}")" || true; exit $code' ERR
+          curl --fail --silent --show-error -X POST "$APHROVAA_BASE_URL/__job/progress?chat_id=$APHROVAA_CHAT_ID" \
+            -H "Authorization: Bearer $APHROVAA_SESSION" -H 'content-type: application/json' \
+            --data '{"text":"🎞️ Media sudah dipasang ke preset.\n\n🎬 Sedang merender frame dan menyusun video..."}'
+          xvfb-run -a ./engine/run-render job-media/preset.xml output.mp4
+          test -s output.mp4
+          ffprobe -v error -select_streams v:0 -show_entries stream=codec_name,width,height -of json output.mp4
+          curl --fail --silent --show-error -X POST "$APHROVAA_BASE_URL/__job/progress?chat_id=$APHROVAA_CHAT_ID" \
+            -H "Authorization: Bearer $APHROVAA_SESSION" -H 'content-type: application/json' \
+            --data '{"text":"📤 Render selesai!\n\nSedang mengirim MP4 ke Telegram..."}'
+          curl --fail --silent --show-error -X POST "$APHROVAA_BASE_URL/__job/result?chat_id=$APHROVAA_CHAT_ID" \
+            -H "Authorization: Bearer $APHROVAA_SESSION" -H 'content-type: video/mp4' \
+            --data-binary @output.mp4
+
