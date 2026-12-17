@@ -61,6 +61,33 @@ export default {
       await send("💜 Selamat datang di APHROVAA!\n\nKirim preset XML atau link Alight Motion. Setelah itu kirim foto/video yang ingin dipakai.");
       return new Response("OK");
     }
+    if (command === "/testgithub") {
+      const ghToken = (env.GITHUB_ACTIONS_TOKEN || "").trim();
+      if (!ghToken) {
+        await send("❌ GITHUB_ACTIONS_TOKEN belum terpasang.");
+        return new Response("OK");
+      }
+      const dispatch = await fetch("https://api.github.com/repos/aphroditech81/aphrovaa-bot/actions/workflows/render.yml/dispatches", {
+        method: "POST",
+        headers: {
+          "Accept": "application/vnd.github+json",
+          "Authorization": `Bearer ${ghToken}`,
+          "X-GitHub-Api-Version": "2022-11-28",
+          "Content-Type": "application/json",
+          "User-Agent": "APHROVAA-Worker"
+        },
+        body: JSON.stringify({ ref: "main" })
+      });
+      if (dispatch.status === 204) {
+        await send("✅ GitHub Actions berhasil dipanggil! Workflow render sudah masuk antrean. Cek Actions di GitHub untuk status build.");
+      } else {
+        const detail = (await dispatch.text()).slice(0, 500);
+        console.error("GitHub dispatch failed", dispatch.status, detail);
+        await send(`❌ Gagal memanggil GitHub Actions (HTTP ${dispatch.status}). Periksa token dan permission Actions: Read and write.`);
+      }
+      return new Response("OK");
+    }
+
     if (command === "/help") {
       await send("📌 APHROVAA\n/start — mulai\n/help — bantuan\n\nFormat preset: file .xml atau link Alight Motion. Media: foto/video Telegram (maks. 20 MB).");
       return new Response("OK");
