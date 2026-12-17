@@ -28,6 +28,26 @@ branch = r'''        "--render-video" -> {
                 val height = ((scene.height * scale).roundToInt() / 2) * 2
                 DesktopEngine(DesktopPlatform.assets(), System.getProperty("am.repo")?.let(::File)).use { engine ->
                     engine.setScene(scene, source.parentFile)
+                    println("APHROVAA_SCENE_DIAG: fromAlight=${scene.fromAlight} rootAlightImport=${scene.node[\"alightImport\"]} amver=${scene.node[\"amver\"]} layers=${scene.layers.size} media=${scene.media.size}")
+                    scene.layers.filter { it.node["fillType"] == "media" }.forEach { layer ->
+                        println("APHROVAA_LAYER_MEDIA: id=${layer.id} label=${layer.node[\"label\"]} image=${layer.node[\"fillImage\"]} video=${layer.node[\"fillVideo\"]}")
+                    }
+                    source.parentFile.listFiles()?.filter { it.name.startsWith("input-photo-") }?.forEach { file ->
+                        val picture = ImageIO.read(file)
+                        if (picture != null) {
+                            var colored = 0
+                            var nonBlack = 0
+                            val pixels = picture.getRGB(0, 0, picture.width, picture.height, null, 0, picture.width)
+                            for (pixel in pixels) {
+                                val red = (pixel ushr 16) and 255
+                                val green = (pixel ushr 8) and 255
+                                val blue = pixel and 255
+                                if (maxOf(red, green, blue) - minOf(red, green, blue) > 12) colored++
+                                if ((pixel and 0x00ffffff) != 0) nonBlack++
+                            }
+                            println("APHROVAA_SOURCE_IMAGE: ${file.name} ${picture.width}x${picture.height} colored=$colored nonBlack=$nonBlack total=${pixels.size}")
+                        } else println("APHROVAA_SOURCE_IMAGE_DECODE_FAILED: ${file.name}")
+                    }
                     for (frame in 0 until frameCount) {
                         val image = engine.render(scene.frameTime(frame), width.coerceAtLeast(2), height.coerceAtLeast(2))
                         val file = frames.resolve("frame-%06d.png".format(frame))
