@@ -216,7 +216,19 @@ jobs:
         run: |
           cd AbsentMotion/pc
           chmod +x gradlew
-          xvfb-run -a ./gradlew --no-daemon renderCheck sceneCheck
+          # Retry plugin/dependency resolution in case the Gradle Plugin Portal is temporarily unavailable.
+          for attempt in 1 2 3; do
+            if xvfb-run -a ./gradlew --no-daemon --stacktrace renderCheck sceneCheck; then
+              exit 0
+            fi
+            if [ "$attempt" -lt 3 ]; then
+              echo "Gradle validation attempt $attempt failed; refreshing dependencies before retry..."
+              sleep 15
+              xvfb-run -a ./gradlew --stop || true
+            fi
+          done
+          echo "Gradle validation failed after 3 attempts."
+          exit 1
 
       - name: Smoke-test headless MP4 renderer
         env:
