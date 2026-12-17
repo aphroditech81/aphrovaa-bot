@@ -59,6 +59,19 @@ branch = r'''        "--render-video" -> {
 # Make media-loading failures fatal instead of silently rendering an empty scene.
 engine = Path("AbsentMotion/pc/src/main/kotlin/app/absentmotion/pc/engine/DesktopEngine.kt")
 engine_source = engine.read_text(encoding="utf-8")
+# Native DesktopNative.setScene parses the XML before media loading. Strip empty
+# Alight Motion placeholders from the serialized scene before handing it to JNI.
+old_scene = '        val error = DesktopNative.setScene(handle, prepare(value.node).toXml())\\n'
+new_scene = '''        val sceneXml = prepare(value.node).toXml().replace(
+            Regex("""\\\\s+[\\\\w:-]+\\\\s*=\\\\s*(['\\\"])amproj:null\\\\1""", RegexOption.IGNORE_CASE),
+            "",
+        )
+        val error = DesktopNative.setScene(handle, sceneXml)
+'''
+if old_scene in engine_source:
+    engine_source = engine_source.replace(old_scene, new_scene, 1)
+elif 'val sceneXml = prepare(value.node).toXml().replace(' not in engine_source:
+    raise SystemExit("Could not find DesktopEngine setScene XML parse line")
 # Audio declarations are not still images; only register media the desktop renderer supports.
 old_declared = '        val declared = value.media.associate { it.uri to (it.node["type"] ?: "").startsWith("video/") }\n'
 new_declared = '        val declared = value.media.filter {\n            val type = it.node["type"].orEmpty()\n            !it.uri.isNullOrBlank() && it.uri != "amproj:null" && (type.startsWith("image/") || type.startsWith("video/"))\n        }.associate { it.uri to it.node["type"].orEmpty().startsWith("video/") }\n'
