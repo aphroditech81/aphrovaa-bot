@@ -8,11 +8,13 @@ export default {
       if (!env.WEBHOOK_SETUP_SECRET || url.searchParams.get("key") !== env.WEBHOOK_SETUP_SECRET) {
         return new Response("Unauthorized", { status: 401 });
       }
-      const check = await fetch(`https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN}/getMe`);
+      const token = (env.TELEGRAM_BOT_TOKEN || "").trim();
+      if (!token) return Response.json({ ok: false, stage: "getMe", description: "TELEGRAM_BOT_TOKEN is empty" }, { status: 500 });
+      const check = await fetch(`https://api.telegram.org/bot${token}/getMe`);
       const identity = await check.json();
       if (!identity.ok) return Response.json({ ok: false, stage: "getMe", error_code: identity.error_code || check.status, description: identity.description || "Telegram token check failed" }, { status: 502 });
       const webhookUrl = "https://aphrovaa-bot.aphroditecy18.workers.dev/";
-      const result = await fetch(`https://api.telegram.org/bot${env.TELEGRAM_BOT_TOKEN}/setWebhook`, {
+      const result = await fetch(`https://api.telegram.org/bot${token}/setWebhook`, {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ url: webhookUrl, allowed_updates: ["message"] })
@@ -30,7 +32,7 @@ export default {
     const message = update?.message;
     if (!message?.chat?.id) return new Response("OK");
     const chatId = String(message.chat.id);
-    const token = env.TELEGRAM_BOT_TOKEN;
+    const token = (env.TELEGRAM_BOT_TOKEN || "").trim();
     if (!token || !env.PRESETS || !env.APHROVAA_R2) return new Response("Worker bindings missing", { status: 500 });
 
     const send = async (text) => {
