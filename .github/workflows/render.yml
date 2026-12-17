@@ -327,7 +327,6 @@ jobs:
           echo "APHROVAA_SESSION=$SESSION" >> "$GITHUB_ENV"
           echo "APHROVAA_CHAT_ID=$CHAT_ID" >> "$GITHUB_ENV"
           echo "APHROVAA_BASE_URL=$APHROVAA_BASE_URL" >> "$GITHUB_ENV"
-          trap 'code=$?; curl -sS -X POST "$APHROVAA_BASE_URL/__job/fail?chat_id=$CHAT_ID" -H "Authorization: Bearer $SESSION" -H "content-type: application/json" --data "{\\"error\\":\\"Job setup failed. Check GitHub Actions logs.\\"}" || true; exit $code' ERR
           curl --fail --silent --show-error "$APHROVAA_BASE_URL/__job/manifest?chat_id=$CHAT_ID" \
             -H "Authorization: Bearer $SESSION" -o /tmp/aphrovaa-manifest.json
           mkdir -p job-media
