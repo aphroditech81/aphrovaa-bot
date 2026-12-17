@@ -106,7 +106,7 @@ if old_used in engine_source:
 elif '"amproj:null"' not in engine_source:
     raise SystemExit("Could not find DesktopEngine used media block")
 
-old_iteration = '        (used + declared).forEach { (uri, video) ->\\n'
+old_iteration = '        (used + declared).forEach { (uri, video) ->\n'
 new_iteration = '''        // Filter the merged map too: placeholders can survive in either source.
         (used + declared).filterKeys { uri ->
             uri.isNotBlank() && uri.trim() != "amproj:null" && uri.trim() != "null"
