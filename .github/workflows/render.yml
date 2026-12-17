@@ -391,6 +391,10 @@ jobs:
           ORIGINAL_COLOR="$(grep -oE 'colored=[0-9]+' /tmp/aphrovaa-original-render.log | awk -F= '{s+=$2} END {print s+0}')"
           NO_EFFECT_COLOR="$(grep -oE 'colored=[0-9]+' /tmp/aphrovaa-no-effects-render.log | awk -F= '{s+=$2} END {print s+0}')"
           echo "APHROVAA_COMPARE: original_colored=$ORIGINAL_COLOR no_effects_colored=$NO_EFFECT_COLOR"
+          if [ "$ORIGINAL_COLOR" -le 10000 ] && [ "$NO_EFFECT_COLOR" -le 10000 ]; then
+            echo "APHROVAA_RENDER_REJECTED: both variants appear monochrome/blank; refusing to send an invalid MP4"
+            exit 1
+          fi
           if [ "$NO_EFFECT_COLOR" -gt "$ORIGINAL_COLOR" ] && [ "$NO_EFFECT_COLOR" -gt 10000 ]; then
             mv output-no-effects.mp4 output.mp4
             echo "APHROVAA_RENDER_SELECTED: no-effects variant (higher color content)"
