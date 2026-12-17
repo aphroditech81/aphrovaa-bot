@@ -383,24 +383,26 @@ jobs:
           trap 'code=$?; curl -sS -X POST "$APHROVAA_BASE_URL/__job/fail?chat_id=$APHROVAA_CHAT_ID" -H "Authorization: Bearer $APHROVAA_SESSION" -H "content-type: application/json" --data "{\\"error\\":\\"Render failed. Check GitHub Actions logs.\\"}" || true; exit $code' ERR
           curl --retry 5 --retry-all-errors --retry-delay 2 --fail --silent --show-error -X POST "$APHROVAA_BASE_URL/__job/progress?chat_id=$APHROVAA_CHAT_ID" \
             -H "Authorization: Bearer $APHROVAA_SESSION" -H 'content-type: application/json' \
-            --data "$(jq -nc --arg text "🎞️ Media sudah dipasang ke preset.\n\n🧪 Membandingkan render preset asli dan versi tanpa efek..." '{text:$text}')"
+            --data "$(jq -nc --arg text "🎞️ Media sudah dipasang ke preset.\n\n🎬 Merender project Alight Motion..." '{text:$text}')"
           xvfb-run -a ./engine/run-render job-media/preset.xml output-original.mp4 2>&1 | tee /tmp/aphrovaa-original-render.log
-          xvfb-run -a ./engine/run-render job-media/preset-no-effects.xml output-no-effects.mp4 2>&1 | tee /tmp/aphrovaa-no-effects-render.log
           test -s output-original.mp4
-          test -s output-no-effects.mp4
           ORIGINAL_COLOR="$(grep -oE 'colored=[0-9]+' /tmp/aphrovaa-original-render.log | awk -F= '{s+=$2} END {print s+0}')"
-          NO_EFFECT_COLOR="$(grep -oE 'colored=[0-9]+' /tmp/aphrovaa-no-effects-render.log | awk -F= '{s+=$2} END {print s+0}')"
-          echo "APHROVAA_COMPARE: original_colored=$ORIGINAL_COLOR no_effects_colored=$NO_EFFECT_COLOR"
-          if [ "$ORIGINAL_COLOR" -le 10000 ] && [ "$NO_EFFECT_COLOR" -le 10000 ]; then
-            echo "APHROVAA_RENDER_REJECTED: both variants appear monochrome/blank; refusing to send an invalid MP4"
-            exit 1
-          fi
-          if [ "$NO_EFFECT_COLOR" -gt "$ORIGINAL_COLOR" ] && [ "$NO_EFFECT_COLOR" -gt 10000 ]; then
-            mv output-no-effects.mp4 output.mp4
-            echo "APHROVAA_RENDER_SELECTED: no-effects variant (higher color content)"
-          else
+          echo "APHROVAA_ORIGINAL_COLOR: $ORIGINAL_COLOR"
+          if [ "$ORIGINAL_COLOR" -gt 10000 ]; then
             mv output-original.mp4 output.mp4
             echo "APHROVAA_RENDER_SELECTED: original preset"
+          else
+            echo "APHROVAA_DIAGNOSTIC: original output is monochrome/blank; trying no-effects fallback"
+            xvfb-run -a ./engine/run-render job-media/preset-no-effects.xml output-no-effects.mp4 2>&1 | tee /tmp/aphrovaa-no-effects-render.log
+            test -s output-no-effects.mp4
+            NO_EFFECT_COLOR="$(grep -oE 'colored=[0-9]+' /tmp/aphrovaa-no-effects-render.log | awk -F= '{s+=$2} END {print s+0}')"
+            echo "APHROVAA_COMPARE: original_colored=$ORIGINAL_COLOR no_effects_colored=$NO_EFFECT_COLOR"
+            if [ "$NO_EFFECT_COLOR" -le 10000 ]; then
+              echo "APHROVAA_RENDER_REJECTED: both variants appear monochrome/blank; refusing to send an invalid MP4"
+              exit 1
+            fi
+            mv output-no-effects.mp4 output.mp4
+            echo "APHROVAA_RENDER_SELECTED: no-effects fallback"
           fi
           test -s output.mp4
           ffprobe -v error -select_streams v:0 -show_entries stream=codec_name,width,height -of json output.mp4
