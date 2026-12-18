@@ -128,7 +128,7 @@ elif "value.media.filter" not in engine_source:
 old_media = """            val file = resolve(uri, base) ?: return@forEach
             if (video) {
                 runCatching { videos[uri] = app.absentmotion.media.MediaEngine.current.videoSource(file) }
-            } else DesktopNative.setPicture(handle, uri, file.absolutePath, false)
+            } else DesktopNative.setPicture(handle, uri, file.absolutePath, value.fromAlight)
 """
 new_media = """            // Ignore empty Alight Motion media-slot sentinels before resolving files.
             val compactUri = uri.filter { it.isLetterOrDigit() || it == ':' || it == '/' || it == '.' || it == '_' || it == '-' }
