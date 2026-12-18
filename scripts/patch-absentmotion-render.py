@@ -255,6 +255,46 @@ JNIEXPORT jboolean JNICALL JNI(setFrame)"""
 else:
     print("Native media lookup diagnostics already present")
 
+# Instrument DrawMedia itself: the lookup callback can succeed even when the
+# layer geometry is empty or the decoded image has unusable pixel content.
+scene_cpp = Path("AbsentMotion/shared/cpp/scene.cpp")
+scene_source = scene_cpp.read_text(encoding="utf-8")
+if "APHROVAA_DRAW_MEDIA_DIAG" not in scene_source:
+    old_media_draw = """    auto image = pictures(uri, layer.id);
+    if (!image && sprite.active) image = pictures(layer.mediaUri, layer.id);
+    if (!image) return;
+    const SkRect bounds = path.getBounds();
+"""
+    new_media_draw = """    auto image = pictures(uri, layer.id);
+    if (!image && sprite.active) image = pictures(layer.mediaUri, layer.id);
+    static std::set<int64_t> aphrovaaDrawSeen;
+    if (aphrovaaDrawSeen.insert(layer.id).second) {
+        const SkRect diagnosticBounds = path.getBounds();
+        uint8_t rgba[4] = {0, 0, 0, 0};
+        bool sampleOk = false;
+        if (image && image->width() > 0 && image->height() > 0) {
+            const SkImageInfo sampleInfo = SkImageInfo::Make(1, 1, kRGBA_8888_SkColorType, kUnpremul_SkAlphaType);
+            sampleOk = image->readPixels(sampleInfo, rgba, 4, image->width() / 2, image->height() / 2);
+        }
+        std::fprintf(stderr,
+            "APHROVAA_DRAW_MEDIA_DIAG: id=%lld kind=%s fillType=%s uri=%s found=%d pathEmpty=%d bounds=%.2f,%.2f,%.2f,%.2f opacity=%.4f t=%.4f timeMs=%.2f image=%dx%d colorType=%d alphaType=%d sampleOk=%d rgba=%u,%u,%u,%u\\n",
+            (long long)layer.id, layer.kind.c_str(), layer.fillType.c_str(), uri.c_str(), image != nullptr,
+            path.isEmpty(), diagnosticBounds.left(), diagnosticBounds.top(), diagnosticBounds.right(), diagnosticBounds.bottom(),
+            opacity, t, timeMs, image ? image->width() : 0, image ? image->height() : 0,
+            image ? (int)image->colorType() : -1, image ? (int)image->alphaType() : -1,
+            sampleOk, rgba[0], rgba[1], rgba[2], rgba[3]);
+    }
+    if (!image) return;
+    const SkRect bounds = path.getBounds();
+"""
+    if old_media_draw not in scene_source:
+        raise SystemExit("Could not find shared DrawMedia media lookup block")
+    scene_source = scene_source.replace(old_media_draw, new_media_draw, 1)
+    scene_cpp.write_text(scene_source, encoding="utf-8")
+    print("Patched DrawMedia geometry and decoded-pixel diagnostics")
+else:
+    print("DrawMedia diagnostics already present")
+
 engine.write_text(engine_source, encoding="utf-8")
 print("Patched DesktopEngine media loading and decode validation")
 
