@@ -390,6 +390,37 @@ jobs:
         run: |
           set -Eeuo pipefail
           trap 'code=$?; curl -sS -X POST "$APHROVAA_BASE_URL/__job/fail?chat_id=$APHROVAA_CHAT_ID" -H "Authorization: Bearer $APHROVAA_SESSION" -H "content-type: application/json" --data "{\\"error\\":\\"Render failed. Check GitHub Actions logs.\\"}" || true; exit $code' ERR
+          # Require every downloaded media URI to be referenced by at least one
+          # native DrawMedia layer with valid geometry and nonzero opacity.
+          validate_media_draws() {
+            python3 - "$@" <<'PY'
+          import re, sys
+          from pathlib import Path
+
+          log_path = Path(sys.argv[1])
+          expected_photos = int(sys.argv[2])
+          expected_videos = int(sys.argv[3])
+          text = log_path.read_text(errors="replace")
+          loaded = {}
+          for line in text.splitlines():
+              match = re.search(r"APHROVAA_MEDIA_(IMAGE|VIDEO)_LOADED:\\s+(.+?)\\s+->", line)
+              if match:
+                  loaded[match.group(2)] = match.group(1)
+          ready = set()
+          for line in text.splitlines():
+              match = re.search(r"APHROVAA_MEDIA_DRAW_READY:.*?\\buri=(\\S+)", line)
+              if match:
+                  ready.add(match.group(1))
+          photos = sum(kind == "IMAGE" for kind in loaded.values())
+          videos = sum(kind == "VIDEO" for kind in loaded.values())
+          missing = sorted(uri for uri in loaded if uri not in ready)
+          print(f"APHROVAA_MEDIA_DRAW_AUDIT: photos={photos}/{expected_photos} videos={videos}/{expected_videos} unique_drawn={len(ready)}")
+          if photos != expected_photos or videos != expected_videos or missing:
+              print("APHROVAA_MEDIA_DRAW_AUDIT_FAILED: " + (", ".join(missing) if missing else "media count mismatch"))
+              sys.exit(1)
+          print("APHROVAA_MEDIA_DRAW_AUDIT_PASSED: every loaded media URI reached a valid DrawMedia layer")
+          PY
+          }
           curl --retry 5 --retry-all-errors --retry-delay 2 --fail --silent --show-error -X POST "$APHROVAA_BASE_URL/__job/progress?chat_id=$APHROVAA_CHAT_ID" \
             -H "Authorization: Bearer $APHROVAA_SESSION" -H 'content-type: application/json' \
             --data "$(jq -nc --arg text "🎞️ Media sudah dipasang ke preset.\n\n🎬 Merender project Alight Motion..." '{text:$text}')"
@@ -402,11 +433,15 @@ jobs:
           ORIGINAL_PHOTOS_LOADED="$(grep -Ec 'APHROVAA_MEDIA_IMAGE_LOADED:' /tmp/aphrovaa-original-render.log || true)"
           ORIGINAL_VIDEOS_LOADED="$(grep -Ec 'APHROVAA_MEDIA_VIDEO_LOADED:' /tmp/aphrovaa-original-render.log || true)"
           ORIGINAL_MEDIA_DRAWN="$(grep -Ec 'APHROVAA_MEDIA_DRAW_READY:' /tmp/aphrovaa-original-render.log || true)"
+          ORIGINAL_MEDIA_DRAW_VALID=0
+          if validate_media_draws /tmp/aphrovaa-original-render.log "$APHROVAA_EXPECTED_PHOTOS" "$APHROVAA_EXPECTED_VIDEOS"; then
+            ORIGINAL_MEDIA_DRAW_VALID=1
+          fi
           echo "APHROVAA_ORIGINAL_FRAME_COLOR: $ORIGINAL_COLOR"
           echo "APHROVAA_ORIGINAL_COLOR_FRAMES: $ORIGINAL_COLOR_FRAMES"
           echo "APHROVAA_ORIGINAL_MEDIA_LOADED: photos=$ORIGINAL_PHOTOS_LOADED/$APHROVAA_EXPECTED_PHOTOS videos=$ORIGINAL_VIDEOS_LOADED/$APHROVAA_EXPECTED_VIDEOS"
           echo "APHROVAA_ORIGINAL_MEDIA_DRAWN: $ORIGINAL_MEDIA_DRAWN"
-          if [ "$ORIGINAL_COLOR" -gt 10000 ] && [ "$ORIGINAL_COLOR_FRAMES" -ge 2 ] && [ "$ORIGINAL_PHOTOS_LOADED" -eq "$APHROVAA_EXPECTED_PHOTOS" ] && [ "$ORIGINAL_VIDEOS_LOADED" -eq "$APHROVAA_EXPECTED_VIDEOS" ] && [ "$ORIGINAL_MEDIA_DRAWN" -gt 0 ]; then
+          if [ "$ORIGINAL_COLOR" -gt 10000 ] && [ "$ORIGINAL_COLOR_FRAMES" -ge 2 ] && [ "$ORIGINAL_PHOTOS_LOADED" -eq "$APHROVAA_EXPECTED_PHOTOS" ] && [ "$ORIGINAL_VIDEOS_LOADED" -eq "$APHROVAA_EXPECTED_VIDEOS" ] && [ "$ORIGINAL_MEDIA_DRAWN" -gt 0 ] && [ "$ORIGINAL_MEDIA_DRAW_VALID" -eq 1 ]; then
             mv output-original.mp4 output.mp4
             echo "APHROVAA_RENDER_SELECTED: original preset"
           else
@@ -418,12 +453,16 @@ jobs:
             NO_EFFECT_PHOTOS_LOADED="$(grep -Ec 'APHROVAA_MEDIA_IMAGE_LOADED:' /tmp/aphrovaa-no-effects-render.log || true)"
             NO_EFFECT_VIDEOS_LOADED="$(grep -Ec 'APHROVAA_MEDIA_VIDEO_LOADED:' /tmp/aphrovaa-no-effects-render.log || true)"
             NO_EFFECT_MEDIA_DRAWN="$(grep -Ec 'APHROVAA_MEDIA_DRAW_READY:' /tmp/aphrovaa-no-effects-render.log || true)"
+            NO_EFFECT_MEDIA_DRAW_VALID=0
+            if validate_media_draws /tmp/aphrovaa-no-effects-render.log "$APHROVAA_EXPECTED_PHOTOS" "$APHROVAA_EXPECTED_VIDEOS"; then
+              NO_EFFECT_MEDIA_DRAW_VALID=1
+            fi
             echo "APHROVAA_NO_EFFECT_FRAME_COLOR: $NO_EFFECT_COLOR"
             echo "APHROVAA_NO_EFFECT_COLOR_FRAMES: $NO_EFFECT_COLOR_FRAMES"
             echo "APHROVAA_NO_EFFECT_MEDIA_LOADED: photos=$NO_EFFECT_PHOTOS_LOADED/$APHROVAA_EXPECTED_PHOTOS videos=$NO_EFFECT_VIDEOS_LOADED/$APHROVAA_EXPECTED_VIDEOS"
             echo "APHROVAA_NO_EFFECT_MEDIA_DRAWN: $NO_EFFECT_MEDIA_DRAWN"
             echo "APHROVAA_COMPARE: original_colored=$ORIGINAL_COLOR no_effects_colored=$NO_EFFECT_COLOR"
-            if [ "$NO_EFFECT_COLOR" -le 10000 ] || [ "$NO_EFFECT_COLOR_FRAMES" -lt 2 ] || [ "$NO_EFFECT_PHOTOS_LOADED" -ne "$APHROVAA_EXPECTED_PHOTOS" ] || [ "$NO_EFFECT_VIDEOS_LOADED" -ne "$APHROVAA_EXPECTED_VIDEOS" ] || [ "$NO_EFFECT_MEDIA_DRAWN" -le 0 ]; then
+            if [ "$NO_EFFECT_COLOR" -le 10000 ] || [ "$NO_EFFECT_COLOR_FRAMES" -lt 2 ] || [ "$NO_EFFECT_PHOTOS_LOADED" -ne "$APHROVAA_EXPECTED_PHOTOS" ] || [ "$NO_EFFECT_VIDEOS_LOADED" -ne "$APHROVAA_EXPECTED_VIDEOS" ] || [ "$NO_EFFECT_MEDIA_DRAWN" -le 0 ] || [ "$NO_EFFECT_MEDIA_DRAW_VALID" -ne 1 ]; then
               echo "APHROVAA_RENDER_REJECTED: no variant passed media and multi-frame color validation; refusing to send invalid MP4"
               exit 1
             fi
