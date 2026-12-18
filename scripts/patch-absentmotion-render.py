@@ -292,6 +292,8 @@ if "APHROVAA_DRAW_MEDIA_DIAG" not in scene_source:
     scene_source = scene_source.replace(old_media_draw, new_media_draw, 1)
     scene_cpp.write_text(scene_source, encoding="utf-8")
     print("Patched DrawMedia geometry and decoded-pixel diagnostics")
+else:
+    print("DrawMedia diagnostics already present")
 
 # Probe the Skia canvas and native readback independently. The small red
 # diagnostic square is deliberately too small to pass the production color
@@ -326,9 +328,6 @@ if "APHROVAA_CANVAS_PROBE" not in native_source:
     print("Added isolated Skia canvas/readback color probe")
 else:
     print("Skia canvas/readback probe already present")
-
-else:
-    print("DrawMedia diagnostics already present")
 
 engine.write_text(engine_source, encoding="utf-8")
 print("Patched DesktopEngine media loading and decode validation")
