@@ -20,9 +20,9 @@ def main():
                 parent.remove(child)
                 removed += 1
     tree.write(output, encoding="utf-8", xml_declaration=True)
-    if removed == 0:
-        raise SystemExit("No effect nodes found; refusing to create an unchanged diagnostic preset")
     print(f"APHROVAA_EFFECT_DIAGNOSTIC: removed={removed} output={output}")
+    if removed == 0:
+        print("APHROVAA_EFFECT_DIAGNOSTIC: no effect nodes; fallback is an unchanged copy")
 
 if __name__ == "__main__":
     main()
