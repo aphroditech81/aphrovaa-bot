@@ -403,12 +403,12 @@ jobs:
           text = log_path.read_text(errors="replace")
           loaded = {}
           for line in text.splitlines():
-              match = re.search(r"APHROVAA_MEDIA_(IMAGE|VIDEO)_LOADED:\\s+(.+?)\\s+->", line)
+              match = re.search(r"APHROVAA_MEDIA_(IMAGE|VIDEO)_LOADED:\s+(.+?)\s+->", line)
               if match:
                   loaded[match.group(2)] = match.group(1)
           ready = set()
           for line in text.splitlines():
-              match = re.search(r"APHROVAA_MEDIA_DRAW_READY:.*?\\buri=(\\S+)", line)
+              match = re.search(r"APHROVAA_MEDIA_DRAW_READY:.*?\buri=(\S+)", line)
               if match:
                   ready.add(match.group(1))
           photos = sum(kind == "IMAGE" for kind in loaded.values())
