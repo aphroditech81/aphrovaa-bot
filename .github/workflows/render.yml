@@ -184,7 +184,7 @@ jobs:
             -e '/distributionSha256Sum=/d' \
             gradle/wrapper/gradle-wrapper.properties
           grep 'distributionUrl=' gradle/wrapper/gradle-wrapper.properties
-          # Use the current stable Kotlin plugin version in this temporary checkout.
+          # Keep the Kotlin plugin at the version declared by this project (2.4.21).
           sed -i 's/2\.4\.21/2.5.0/g' pc/build.gradle.kts
           grep -n '2.5.0' pc/build.gradle.kts
 
