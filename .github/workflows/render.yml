@@ -169,6 +169,11 @@ jobs:
           chmod +x third_party/FFamp/third_party/build_linux.sh
           third_party/FFamp/third_party/build_linux.sh "$PWD/third_party/ffamp-install"
           
+      - name: Apply APHROVAA headless MP4 renderer patch
+        run: |
+          python3 scripts/patch-absentmotion-render.py
+          grep -q '"--render-video" ->' AbsentMotion/pc/src/main/kotlin/app/absentmotion/pc/Main.kt
+
       - name: Build AbsentMotion native library
         if: steps.native-cache.outputs.cache-hit != 'true'
         run: |
@@ -187,11 +192,6 @@ jobs:
           # Keep the Kotlin plugin at the version declared by this project (2.4.21).
           sed -i 's/2\.4\.21/2.5.0/g' pc/build.gradle.kts
           grep -n '2.5.0' pc/build.gradle.kts
-
-      - name: Apply APHROVAA headless MP4 renderer patch
-        run: |
-          python3 scripts/patch-absentmotion-render.py
-          grep -q '"--render-video" ->' AbsentMotion/pc/src/main/kotlin/app/absentmotion/pc/Main.kt
 
       - name: Test preset media URI binding
         run: |
