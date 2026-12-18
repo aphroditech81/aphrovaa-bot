@@ -399,13 +399,14 @@ jobs:
           # that the actual MP4 contains color (they previously caused false positives).
           ORIGINAL_COLOR="$(grep -oE 'APHROVAA_PIXEL_STATS:.*colored=[0-9]+' /tmp/aphrovaa-original-render.log | grep -oE 'colored=[0-9]+' | awk -F= '{s+=$2} END {print s+0}')"
           ORIGINAL_COLOR_FRAMES="$(grep -oE 'APHROVAA_PIXEL_STATS:.*colored=[0-9]+' /tmp/aphrovaa-original-render.log | grep -oE 'colored=[0-9]+' | awk -F= '$2 > 10000 {n++} END {print n+0}')"
-          ORIGINAL_MEDIA_LOADED="$(grep -Ec 'APHROVAA_MEDIA_(IMAGE|VIDEO)_LOADED:' /tmp/aphrovaa-original-render.log || true)"
+          ORIGINAL_PHOTOS_LOADED="$(grep -Ec 'APHROVAA_MEDIA_IMAGE_LOADED:' /tmp/aphrovaa-original-render.log || true)"
+          ORIGINAL_VIDEOS_LOADED="$(grep -Ec 'APHROVAA_MEDIA_VIDEO_LOADED:' /tmp/aphrovaa-original-render.log || true)"
           ORIGINAL_MEDIA_DRAWN="$(grep -Ec 'APHROVAA_MEDIA_DRAW_READY:' /tmp/aphrovaa-original-render.log || true)"
           echo "APHROVAA_ORIGINAL_FRAME_COLOR: $ORIGINAL_COLOR"
           echo "APHROVAA_ORIGINAL_COLOR_FRAMES: $ORIGINAL_COLOR_FRAMES"
-          echo "APHROVAA_ORIGINAL_MEDIA_LOADED: $ORIGINAL_MEDIA_LOADED/$APHROVAA_EXPECTED_MEDIA"
+          echo "APHROVAA_ORIGINAL_MEDIA_LOADED: photos=$ORIGINAL_PHOTOS_LOADED/$APHROVAA_EXPECTED_PHOTOS videos=$ORIGINAL_VIDEOS_LOADED/$APHROVAA_EXPECTED_VIDEOS"
           echo "APHROVAA_ORIGINAL_MEDIA_DRAWN: $ORIGINAL_MEDIA_DRAWN"
-          if [ "$ORIGINAL_COLOR" -gt 10000 ] && [ "$ORIGINAL_COLOR_FRAMES" -ge 2 ] && [ "$ORIGINAL_MEDIA_LOADED" -eq "$APHROVAA_EXPECTED_MEDIA" ] && [ "$ORIGINAL_MEDIA_DRAWN" -gt 0 ]; then
+          if [ "$ORIGINAL_COLOR" -gt 10000 ] && [ "$ORIGINAL_COLOR_FRAMES" -ge 2 ] && [ "$ORIGINAL_PHOTOS_LOADED" -eq "$APHROVAA_EXPECTED_PHOTOS" ] && [ "$ORIGINAL_VIDEOS_LOADED" -eq "$APHROVAA_EXPECTED_VIDEOS" ] && [ "$ORIGINAL_MEDIA_DRAWN" -gt 0 ]; then
             mv output-original.mp4 output.mp4
             echo "APHROVAA_RENDER_SELECTED: original preset"
           else
@@ -414,14 +415,15 @@ jobs:
             test -s output-no-effects.mp4
             NO_EFFECT_COLOR="$(grep -oE 'APHROVAA_PIXEL_STATS:.*colored=[0-9]+' /tmp/aphrovaa-no-effects-render.log | grep -oE 'colored=[0-9]+' | awk -F= '{s+=$2} END {print s+0}')"
             NO_EFFECT_COLOR_FRAMES="$(grep -oE 'APHROVAA_PIXEL_STATS:.*colored=[0-9]+' /tmp/aphrovaa-no-effects-render.log | grep -oE 'colored=[0-9]+' | awk -F= '$2 > 10000 {n++} END {print n+0}')"
-            NO_EFFECT_MEDIA_LOADED="$(grep -Ec 'APHROVAA_MEDIA_(IMAGE|VIDEO)_LOADED:' /tmp/aphrovaa-no-effects-render.log || true)"
+            NO_EFFECT_PHOTOS_LOADED="$(grep -Ec 'APHROVAA_MEDIA_IMAGE_LOADED:' /tmp/aphrovaa-no-effects-render.log || true)"
+            NO_EFFECT_VIDEOS_LOADED="$(grep -Ec 'APHROVAA_MEDIA_VIDEO_LOADED:' /tmp/aphrovaa-no-effects-render.log || true)"
             NO_EFFECT_MEDIA_DRAWN="$(grep -Ec 'APHROVAA_MEDIA_DRAW_READY:' /tmp/aphrovaa-no-effects-render.log || true)"
             echo "APHROVAA_NO_EFFECT_FRAME_COLOR: $NO_EFFECT_COLOR"
             echo "APHROVAA_NO_EFFECT_COLOR_FRAMES: $NO_EFFECT_COLOR_FRAMES"
-            echo "APHROVAA_NO_EFFECT_MEDIA_LOADED: $NO_EFFECT_MEDIA_LOADED/$APHROVAA_EXPECTED_MEDIA"
+            echo "APHROVAA_NO_EFFECT_MEDIA_LOADED: photos=$NO_EFFECT_PHOTOS_LOADED/$APHROVAA_EXPECTED_PHOTOS videos=$NO_EFFECT_VIDEOS_LOADED/$APHROVAA_EXPECTED_VIDEOS"
             echo "APHROVAA_NO_EFFECT_MEDIA_DRAWN: $NO_EFFECT_MEDIA_DRAWN"
             echo "APHROVAA_COMPARE: original_colored=$ORIGINAL_COLOR no_effects_colored=$NO_EFFECT_COLOR"
-            if [ "$NO_EFFECT_COLOR" -le 10000 ] || [ "$NO_EFFECT_COLOR_FRAMES" -lt 2 ] || [ "$NO_EFFECT_MEDIA_LOADED" -ne "$APHROVAA_EXPECTED_MEDIA" ] || [ "$NO_EFFECT_MEDIA_DRAWN" -le 0 ]; then
+            if [ "$NO_EFFECT_COLOR" -le 10000 ] || [ "$NO_EFFECT_COLOR_FRAMES" -lt 2 ] || [ "$NO_EFFECT_PHOTOS_LOADED" -ne "$APHROVAA_EXPECTED_PHOTOS" ] || [ "$NO_EFFECT_VIDEOS_LOADED" -ne "$APHROVAA_EXPECTED_VIDEOS" ] || [ "$NO_EFFECT_MEDIA_DRAWN" -le 0 ]; then
               echo "APHROVAA_RENDER_REJECTED: no variant passed media and multi-frame color validation; refusing to send invalid MP4"
               exit 1
             fi
