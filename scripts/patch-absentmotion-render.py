@@ -128,7 +128,7 @@ elif "value.media.filter" not in engine_source:
 old_media = """            val file = resolve(uri, base) ?: return@forEach
             if (video) {
                 runCatching { videos[uri] = app.absentmotion.media.MediaEngine.current.videoSource(file) }
-            } else DesktopNative.setPicture(handle, uri, file.absolutePath, value.fromAlight)
+            } else DesktopNative.setPicture(handle, uri, file.absolutePath, false)
 """
 new_media = """            // Ignore empty Alight Motion media-slot sentinels before resolving files.
             val compactUri = uri.filter { it.isLetterOrDigit() || it == ':' || it == '/' || it == '.' || it == '_' || it == '-' }
@@ -144,7 +144,7 @@ new_media = """            // Ignore empty Alight Motion media-slot sentinels be
                 videos[uri] = source
                 println("APHROVAA_MEDIA_VIDEO_LOADED: $uri -> ${file.name} (${file.length()} bytes)")
             } else {
-                check(DesktopNative.setPicture(handle, uri, file.absolutePath, value.fromAlight)) {
+                check(DesktopNative.setPicture(handle, uri, file.absolutePath, false)) {
                     "APHROVAA_MEDIA_IMAGE_DECODE_FAILED: URI=$uri file=$file"
                 }
                 println("APHROVAA_MEDIA_IMAGE_LOADED: $uri -> ${file.name} (${file.length()} bytes)")
