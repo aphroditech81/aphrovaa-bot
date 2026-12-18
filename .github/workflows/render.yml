@@ -391,11 +391,11 @@ jobs:
           # that the actual MP4 contains color (they previously caused false positives).
           ORIGINAL_COLOR="$(grep -oE 'APHROVAA_PIXEL_STATS:.*colored=[0-9]+' /tmp/aphrovaa-original-render.log | grep -oE 'colored=[0-9]+' | awk -F= '{s+=$2} END {print s+0}')"
           ORIGINAL_COLOR_FRAMES="$(grep -oE 'APHROVAA_PIXEL_STATS:.*colored=[0-9]+' /tmp/aphrovaa-original-render.log | grep -oE 'colored=[0-9]+' | awk -F= '$2 > 10000 {n++} END {print n+0}')"
-          ORIGINAL_MEDIA_DRAWS="$(grep -c 'APHROVAA_MEDIA_DRAW_READY:' /tmp/aphrovaa-original-render.log || true)"
+          ORIGINAL_MEDIA_LOADED="$(grep -Ec 'APHROVAA_MEDIA_(IMAGE|VIDEO)_LOADED:' /tmp/aphrovaa-original-render.log || true)"
           echo "APHROVAA_ORIGINAL_FRAME_COLOR: $ORIGINAL_COLOR"
           echo "APHROVAA_ORIGINAL_COLOR_FRAMES: $ORIGINAL_COLOR_FRAMES"
-          echo "APHROVAA_ORIGINAL_MEDIA_DRAWS: $ORIGINAL_MEDIA_DRAWS"
-          if [ "$ORIGINAL_COLOR" -gt 10000 ] && [ "$ORIGINAL_COLOR_FRAMES" -ge 2 ] && [ "$ORIGINAL_MEDIA_DRAWS" -gt 0 ]; then
+          echo "APHROVAA_ORIGINAL_MEDIA_LOADED: $ORIGINAL_MEDIA_LOADED"
+          if [ "$ORIGINAL_COLOR" -gt 10000 ] && [ "$ORIGINAL_COLOR_FRAMES" -ge 2 ] && [ "$ORIGINAL_MEDIA_LOADED" -gt 0 ]; then
             mv output-original.mp4 output.mp4
             echo "APHROVAA_RENDER_SELECTED: original preset"
           else
@@ -404,12 +404,12 @@ jobs:
             test -s output-no-effects.mp4
             NO_EFFECT_COLOR="$(grep -oE 'APHROVAA_PIXEL_STATS:.*colored=[0-9]+' /tmp/aphrovaa-no-effects-render.log | grep -oE 'colored=[0-9]+' | awk -F= '{s+=$2} END {print s+0}')"
             NO_EFFECT_COLOR_FRAMES="$(grep -oE 'APHROVAA_PIXEL_STATS:.*colored=[0-9]+' /tmp/aphrovaa-no-effects-render.log | grep -oE 'colored=[0-9]+' | awk -F= '$2 > 10000 {n++} END {print n+0}')"
-            NO_EFFECT_MEDIA_DRAWS="$(grep -c 'APHROVAA_MEDIA_DRAW_READY:' /tmp/aphrovaa-no-effects-render.log || true)"
+            NO_EFFECT_MEDIA_LOADED="$(grep -Ec 'APHROVAA_MEDIA_(IMAGE|VIDEO)_LOADED:' /tmp/aphrovaa-no-effects-render.log || true)"
             echo "APHROVAA_NO_EFFECT_FRAME_COLOR: $NO_EFFECT_COLOR"
             echo "APHROVAA_NO_EFFECT_COLOR_FRAMES: $NO_EFFECT_COLOR_FRAMES"
-            echo "APHROVAA_NO_EFFECT_MEDIA_DRAWS: $NO_EFFECT_MEDIA_DRAWS"
+            echo "APHROVAA_NO_EFFECT_MEDIA_LOADED: $NO_EFFECT_MEDIA_LOADED"
             echo "APHROVAA_COMPARE: original_colored=$ORIGINAL_COLOR no_effects_colored=$NO_EFFECT_COLOR"
-            if [ "$NO_EFFECT_COLOR" -le 10000 ] || [ "$NO_EFFECT_COLOR_FRAMES" -lt 2 ] || [ "$NO_EFFECT_MEDIA_DRAWS" -le 0 ]; then
+            if [ "$NO_EFFECT_COLOR" -le 10000 ] || [ "$NO_EFFECT_COLOR_FRAMES" -lt 2 ] || [ "$NO_EFFECT_MEDIA_LOADED" -le 0 ]; then
               echo "APHROVAA_RENDER_REJECTED: no variant passed media and multi-frame color validation; refusing to send invalid MP4"
               exit 1
             fi
@@ -417,7 +417,24 @@ jobs:
             echo "APHROVAA_RENDER_SELECTED: no-effects fallback"
           fi
           test -s output.mp4
-          ffprobe -v error -select_streams v:0 -show_entries stream=codec_name,width,height -of json output.mp4
+          ffprobe -v error -select_streams v:0 -show_entries stream=codec_name,width,height -of json output.mp4 | tee /tmp/aphrovaa-output-stream.json
+          # Decode the encoded MP4 itself (not just the pre-encode PNG frames), then
+          # sample chroma statistics at 1 fps. Require multiple genuinely colored frames.
+          ffmpeg -hide_banner -v error -i output.mp4 -vf "fps=1,signalstats,metadata=print:file=/tmp/aphrovaa-mp4-stats.txt" -f null -
+          test -s /tmp/aphrovaa-mp4-stats.txt
+          MP4_COLOR_FRAMES="$(awk -F= '
+            /lavfi.signalstats.UAVG=/ {u=$2+0}
+            /lavfi.signalstats.VAVG=/ {
+              v=$2+0
+              if ((u-128)*(u-128)+(v-128)*(v-128) > 64) n++
+            }
+            END {print n+0}
+          ' /tmp/aphrovaa-mp4-stats.txt)"
+          echo "APHROVAA_MP4_DECODED_COLOR_FRAMES: $MP4_COLOR_FRAMES"
+          if [ "$MP4_COLOR_FRAMES" -lt 2 ]; then
+            echo "APHROVAA_RENDER_REJECTED: encoded MP4 failed decoded multi-frame chroma validation"
+            exit 1
+          fi
           curl --retry 5 --retry-all-errors --retry-delay 2 --fail --silent --show-error -X POST "$APHROVAA_BASE_URL/__job/progress?chat_id=$APHROVAA_CHAT_ID" \
             -H "Authorization: Bearer $APHROVAA_SESSION" -H 'content-type: application/json' \
             --data "$(jq -nc --arg text "📤 Render selesai dan versi terbaik dipilih.\n\nSedang mengirim MP4 ke Telegram..." '{text:$text}')"
