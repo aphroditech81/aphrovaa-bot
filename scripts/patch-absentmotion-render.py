@@ -28,9 +28,9 @@ branch = r'''        "--render-video" -> {
                 val height = ((scene.height * scale).roundToInt() / 2) * 2
                 DesktopEngine(DesktopPlatform.assets(), System.getProperty("am.repo")?.let(::File)).use { engine ->
                     engine.setScene(scene, source.parentFile)
-                    println("APHROVAA_SCENE_DIAG: fromAlight=${scene.fromAlight} rootAlightImport=${scene.node[\"alightImport\"]} amver=${scene.node[\"amver\"]} layers=${scene.layers.size} media=${scene.media.size}")
+                    println("APHROVAA_SCENE_DIAG: fromAlight=${scene.fromAlight} rootAlightImport=${scene.node["alightImport"]} amver=${scene.node["amver"]} layers=${scene.layers.size} media=${scene.media.size}")
                     scene.layers.filter { it.node["fillType"] == "media" }.forEach { layer ->
-                        println("APHROVAA_LAYER_MEDIA: id=${layer.id} label=${layer.node[\"label\"]} image=${layer.node[\"fillImage\"]} video=${layer.node[\"fillVideo\"]}")
+                        println("APHROVAA_LAYER_MEDIA: id=${layer.id} label=${layer.node["label"]} image=${layer.node["fillImage"]} video=${layer.node["fillVideo"]}")
                     }
                     source.parentFile.listFiles()?.filter { it.name.startsWith("input-photo-") }?.forEach { file ->
                         val picture = ImageIO.read(file)
@@ -105,7 +105,7 @@ new_scene = '''        // The native C++ parser only marks imported Alight Motio
             preparedNode.with("alightImport", "true")
         } else preparedNode
         val sceneXml = importedNode.toXml().replace(
-            Regex("""\s+[\w:-]+\s*=\s*(['\"])amproj:null\1""", RegexOption.IGNORE_CASE),
+            Regex("""\s+[\w:-]+\s*=\s*(['"])amproj:null\1""", RegexOption.IGNORE_CASE),
             "",
         )
         val error = DesktopNative.setScene(handle, sceneXml)
