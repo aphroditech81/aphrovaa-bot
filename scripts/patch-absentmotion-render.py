@@ -28,7 +28,7 @@ branch = r'''        "--render-video" -> {
                 val height = ((scene.height * scale).roundToInt() / 2) * 2
                 DesktopEngine(DesktopPlatform.assets(), System.getProperty("am.repo")?.let(::File)).use { engine ->
                     engine.setScene(scene, source.parentFile)
-                    println("APHROVAA_SCENE_DIAG: fromAlight=${scene.fromAlight} rootAlightImport=${scene.node["alightImport"]} amver=${scene.node["amver"]} layers=${scene.layers.size} media=${scene.media.size}")
+                    println("APHROVAA_SCENE_DIAG: fromAlight=${scene.fromAlight} sourceRootAlightImport=${scene.node["alightImport"]} amver=${scene.node["amver"]} layers=${scene.layers.size} media=${scene.media.size}")
                     scene.layers.filter { it.node["fillType"] == "media" }.forEach { layer ->
                         println("APHROVAA_LAYER_MEDIA: id=${layer.id} label=${layer.node["label"]} image=${layer.node["fillImage"]} video=${layer.node["fillVideo"]}")
                     }
@@ -108,6 +108,10 @@ new_scene = '''        // The native C++ parser only marks imported Alight Motio
             Regex("""\s+[\w:-]+\s*=\s*(['"])amproj:null\1""", RegexOption.IGNORE_CASE),
             "",
         )
+        check(!value.fromAlight || importedNode["alightImport"] == "true") {
+            "APHROVAA_ALIGHT_IMPORT_FLAG_MISSING: expected alightImport=true for imported scene"
+        }
+        println("APHROVAA_NATIVE_SCENE_DIAG: fromAlight=" + value.fromAlight + " rootAlightImport=" + importedNode["alightImport"] + " serialized=" + sceneXml.contains("alightImport=\\"true\\""))
         val error = DesktopNative.setScene(handle, sceneXml)
 '''
 if old_scene in engine_source:
