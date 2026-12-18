@@ -292,6 +292,41 @@ if "APHROVAA_DRAW_MEDIA_DIAG" not in scene_source:
     scene_source = scene_source.replace(old_media_draw, new_media_draw, 1)
     scene_cpp.write_text(scene_source, encoding="utf-8")
     print("Patched DrawMedia geometry and decoded-pixel diagnostics")
+
+# Probe the Skia canvas and native readback independently. The small red
+# diagnostic square is deliberately too small to pass the production color
+# threshold; it only tells us whether canvas drawing/readPixels work.
+native_source = native.read_text(encoding="utf-8")
+if "APHROVAA_CANVAS_PROBE" not in native_source:
+    old_render = """    DrawCounted(canvas, d, time, fx);
+    am::SetFastShutterBlur(false);
+    return surface->readPixels(info, e->GetDirectBufferAddress(buffer), (size_t)w * 4, 0, 0);
+"""
+    new_render = """    DrawCounted(canvas, d, time, fx);
+    SkPaint aphrovaaProbePaint;
+    aphrovaaProbePaint.setColor(SK_ColorRED);
+    canvas->drawRect(SkRect::MakeXYWH(0, 0, 16, 16), aphrovaaProbePaint);
+    am::SetFastShutterBlur(false);
+    const bool aphrovaaReadOk = surface->readPixels(info, e->GetDirectBufferAddress(buffer), (size_t)w * 4, 0, 0);
+    if (aphrovaaReadOk) {
+        const auto* p = (const uint8_t*)e->GetDirectBufferAddress(buffer);
+        const size_t probe = ((size_t)10 * (size_t)w + 10) * 4;
+        const size_t center = ((size_t)(height / 2) * (size_t)w + (size_t)(w / 2)) * 4;
+        std::fprintf(stderr,
+            "APHROVAA_CANVAS_PROBE: probeBGRA=%u,%u,%u,%u centerBGRA=%u,%u,%u,%u\\n",
+            p[probe], p[probe + 1], p[probe + 2], p[probe + 3],
+            p[center], p[center + 1], p[center + 2], p[center + 3]);
+    }
+    return aphrovaaReadOk;
+"""
+    if old_render not in native_source:
+        raise SystemExit("Could not find native render readPixels block")
+    native_source = native_source.replace(old_render, new_render, 1)
+    native.write_text(native_source, encoding="utf-8")
+    print("Added isolated Skia canvas/readback color probe")
+else:
+    print("Skia canvas/readback probe already present")
+
 else:
     print("DrawMedia diagnostics already present")
 
