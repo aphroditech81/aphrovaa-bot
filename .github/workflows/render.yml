@@ -6,6 +6,7 @@ on:
     paths:
       - 'scripts/patch-absentmotion-render.py'
       - 'cloudflare/worker.js'
+      - 'scripts/prepare-render-job.py'
       - 'scripts/test-worker-media-requirements.mjs'
       - '.github/workflows/render.yml'
   workflow_dispatch:
