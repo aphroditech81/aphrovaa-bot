@@ -141,8 +141,15 @@ new_media = """            // Ignore empty Alight Motion media-slot sentinels be
             check(file.isFile && file.length() > 0) { "APHROVAA_MEDIA_EMPTY: $file" }
             if (video) {
                 val source = app.absentmotion.media.MediaEngine.current.videoSource(file)
+                // Prime the native texture with a real first frame. Later null frames
+                // can safely retain the last uploaded frame instead of starting black.
+                val firstFrame = source.frame(0)
+                    ?: error("APHROVAA_VIDEO_FIRST_FRAME_DECODE_FAILED: URI=$uri file=$file")
+                check(DesktopNative.setFrame(handle, uri, firstFrame.width, firstFrame.height, firstFrame.rgba)) {
+                    "APHROVAA_VIDEO_FIRST_FRAME_UPLOAD_FAILED: URI=$uri file=$file"
+                }
                 videos[uri] = source
-                println("APHROVAA_MEDIA_VIDEO_LOADED: $uri -> ${file.name} (${file.length()} bytes)")
+                println("APHROVAA_MEDIA_VIDEO_LOADED: $uri -> ${file.name} (${file.length()} bytes); first frame ${firstFrame.width}x${firstFrame.height} primed")
             } else {
                 check(DesktopNative.setPicture(handle, uri, file.absolutePath, false)) {
                     "APHROVAA_MEDIA_IMAGE_DECODE_FAILED: URI=$uri file=$file"
