@@ -214,9 +214,20 @@ export default {
         await send("⚠️ Render otomatis membutuhkan file preset XML. Link Alight Motion belum bisa dikonversi otomatis.");
         return new Response("OK");
       }
-      // A manual /render is an explicit retry, even if an earlier attempt left a stale queued state.
-      const requirements = JSON.parse(await env.PRESETS.get("media-requirements:" + chatId) || '{"photos":0,"videos":0}');
+      // Recalculate from stored XML so older presets do not retain counts
+      // that included empty amproj:null media slots.
+      const presetXml = await env.PRESETS.get("preset:" + chatId);
+      if (!presetXml) {
+        await send("❌ File preset XML tidak ditemukan. Kirim ulang file XML.");
+        return new Response("OK");
+      }
+      const requirements = getMediaRequirements(presetXml);
+      await env.PRESETS.put("media-requirements:" + chatId, JSON.stringify(requirements));
       const counts = JSON.parse(await env.PRESETS.get("media-counts:" + chatId) || '{"photos":0,"videos":0}');
+      if (requirements.photos + requirements.videos === 0) {
+        await send("⚠️ Preset XML tidak memiliki media foto/video yang bisa dirender.");
+        return new Response("OK");
+      }
       if (Number(counts.photos || 0) < Number(requirements.photos || 0) || Number(counts.videos || 0) < Number(requirements.videos || 0)) {
         await send("⚠️ Media belum lengkap. Kirim semua foto/video yang diminta preset dulu.");
         return new Response("OK");
