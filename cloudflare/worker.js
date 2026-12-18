@@ -1,16 +1,60 @@
 const MAX_XML_BYTES = 10 * 1024 * 1024;
 const MAX_MEDIA_BYTES = 20 * 1024 * 1024;
 
-function getMediaRequirements(xml) {
+export function getMediaRequirements(xml) {
   const found = new Map();
-  for (const match of xml.matchAll(/<media\b([^>]*)\/?\s*>/gi)) {
+  for (const match of xml.matchAll(/<media\\b([^>]*)\\/?\\s*>/gi)) {
     const attrs = match[1];
-    const type = (attrs.match(/\btype=["']([^"']+)["']/i)?.[1] || "").toLowerCase();
-    const uri = attrs.match(/\buri=["']([^"']+)["']/i)?.[1] || attrs.match(/\bfilename=["']([^"']+)["']/i)?.[1] || match[0];
-    if (type.startsWith("image/") || type.startsWith("video/")) found.set(uri, type.startsWith("video/") ? "video" : "photo");
+    const type = (attrs.match(/\\btype=["']([^"']+)["']/i)?.[1] || "").toLowerCase();
+    const rawUri = attrs.match(/\\buri=["']([^"']*)["']/i)?.[1] || "";
+    const uri = rawUri.replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").trim();
+    if (!uri || uri.toLowerCase() === "null" || uri.toLowerCase() === "amproj:null") continue;
+    if (type.startsWith("image/") || type.startsWith("video/")) {
+      found.set(uri, type.startsWith("video/") ? "video" : "photo");
+    }
   }
   const values = [...found.values()];
   return { photos: values.filter(v => v === "photo").length, videos: values.filter(v => v === "video").length };
+}
+
+async function acquireChatMediaLock(bucket, chatId) {
+  const key = "locks/media:" + chatId;
+  const owner = crypto.randomUUID();
+  const leaseMs = 5 * 60 * 1000;
+
+  for (let attempt = 0; attempt < 50; attempt++) {
+    const current = await bucket.get(key);
+    const next = JSON.stringify({ owner, expiresAt: Date.now() + leaseMs });
+    if (!current) {
+      const created = await bucket.put(key, next, { onlyIf: { etagDoesNotMatch: "*" } });
+      if (created) return () => releaseChatMediaLock(bucket, key, owner);
+    } else {
+      let lock;
+      try { lock = await current.json(); } catch { lock = null; }
+      if (!lock || !lock.owner || Number(lock.expiresAt || 0) <= Date.now()) {
+        const claimed = await bucket.put(key, next, { onlyIf: { etagMatches: current.etag } });
+        if (claimed) return () => releaseChatMediaLock(bucket, key, owner);
+      }
+    }
+    await new Promise(resolve => setTimeout(resolve, 100));
+  }
+  throw new Error("Timed out waiting for another media upload to finish");
+}
+
+async function releaseChatMediaLock(bucket, key, owner) {
+  const current = await bucket.get(key);
+  if (!current) return;
+  let lock;
+  try { lock = await current.json(); } catch { return; }
+  if (lock?.owner !== owner) return;
+  await bucket.put(key, JSON.stringify({ owner: "", expiresAt: 0 }), {
+    onlyIf: { etagMatches: current.etag }
+  });
+}
+
+async function telegramWebhookSecret(setupSecret) {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(setupSecret));
+  return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, "0")).join("");
 }
 
 export default {
@@ -113,13 +157,24 @@ export default {
       const result = await fetch(`https://api.telegram.org/bot${token}/setWebhook`, {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ url: webhookUrl, allowed_updates: ["message"] })
+        body: JSON.stringify({
+          url: webhookUrl,
+          allowed_updates: ["message"],
+          secret_token: await telegramWebhookSecret(env.WEBHOOK_SETUP_SECRET)
+        })
       });
       const data = await result.json();
       return Response.json({ ok: Boolean(data.ok), stage: "setWebhook", bot: identity.result?.username || null, error_code: data.error_code || null, description: data.description || "Webhook request completed" }, { status: data.ok ? 200 : 502 });
     }
     if (request.method === "GET") return new Response("APHROVAA BOT ONLINE 💜");
     if (request.method !== "POST") return new Response("Method Not Allowed", { status: 405 });
+    if (url.pathname !== "/") return new Response("Not Found", { status: 404 });
+
+    const expectedWebhookSecret = await telegramWebhookSecret(env.WEBHOOK_SETUP_SECRET || "");
+    const suppliedWebhookSecret = request.headers.get("X-Telegram-Bot-Api-Secret-Token") || "";
+    if (!env.WEBHOOK_SETUP_SECRET || suppliedWebhookSecret !== expectedWebhookSecret) {
+      return new Response("Unauthorized", { status: 401 });
+    }
 
     let update;
     try { update = await request.json(); }
@@ -288,6 +343,8 @@ export default {
     }
 
     if (message.photo || message.video) {
+      const releaseMediaLock = await acquireChatMediaLock(env.APHROVAA_R2, chatId);
+      try {
       const state = await env.PRESETS.get(`state:${chatId}`);
       if (state !== "waiting_media") {
         await send("Kirim preset XML atau link Alight Motion dulu, baru kirim foto/video ya.");
@@ -367,6 +424,9 @@ export default {
         await send(`✅ ${isVideo ? "Video" : "Foto"} ${index} berhasil disimpan.\n\nProgress: foto ${counts.photos}/${requirements.photos}, video ${counts.videos}/${requirements.videos}.\nMasih perlu: ${left.join(" dan ")}.`);
       }
       return new Response("OK");
+      } finally {
+        await releaseMediaLock();
+      }
     }
 
     return new Response("OK");
