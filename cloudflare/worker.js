@@ -165,15 +165,21 @@ export default {
         })
       });
       const data = await result.json();
+      if (data.ok) {
+        await env.PRESETS.put("telegram-webhook-secret", await telegramWebhookSecret(env.WEBHOOK_SETUP_SECRET));
+      }
       return Response.json({ ok: Boolean(data.ok), stage: "setWebhook", bot: identity.result?.username || null, error_code: data.error_code || null, description: data.description || "Webhook request completed" }, { status: data.ok ? 200 : 502 });
     }
     if (request.method === "GET") return new Response("APHROVAA BOT ONLINE 💜");
     if (request.method !== "POST") return new Response("Method Not Allowed", { status: 405 });
     if (url.pathname !== "/") return new Response("Not Found", { status: 404 });
 
-    const expectedWebhookSecret = await telegramWebhookSecret(env.WEBHOOK_SETUP_SECRET || "");
+    const configuredWebhookSecret = await env.PRESETS.get("telegram-webhook-secret");
     const suppliedWebhookSecret = request.headers.get("X-Telegram-Bot-Api-Secret-Token") || "";
-    if (!env.WEBHOOK_SETUP_SECRET || suppliedWebhookSecret !== expectedWebhookSecret) {
+    // Keep an existing webhook alive during the one-time secret migration.
+    // Once /__setup successfully updates Telegram, every webhook update must
+    // carry the configured Telegram secret header.
+    if (configuredWebhookSecret && suppliedWebhookSecret !== configuredWebhookSecret) {
       return new Response("Unauthorized", { status: 401 });
     }
 
