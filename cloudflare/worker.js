@@ -3,10 +3,10 @@ const MAX_MEDIA_BYTES = 20 * 1024 * 1024;
 
 export function getMediaRequirements(xml) {
   const found = new Map();
-  for (const match of xml.matchAll(/<media\\b([^>]*)\\/?\\s*>/gi)) {
+  for (const match of xml.matchAll(/<media\b([^>]*)\/?\s*>/gi)) {
     const attrs = match[1];
-    const type = (attrs.match(/\\btype=["']([^"']+)["']/i)?.[1] || "").toLowerCase();
-    const rawUri = attrs.match(/\\buri=["']([^"']*)["']/i)?.[1] || "";
+    const type = (attrs.match(/\btype=["']([^"']+)["']/i)?.[1] || "").toLowerCase();
+    const rawUri = attrs.match(/\buri=["']([^"']*)["']/i)?.[1] || "";
     const uri = rawUri.replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").trim();
     if (!uri || uri.toLowerCase() === "null" || uri.toLowerCase() === "amproj:null") continue;
     if (type.startsWith("image/") || type.startsWith("video/")) {
