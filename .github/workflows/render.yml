@@ -5,6 +5,8 @@ on:
   push:
     paths:
       - 'scripts/patch-absentmotion-render.py'
+      - 'cloudflare/worker.js'
+      - 'scripts/test-worker-media-requirements.mjs'
       - '.github/workflows/render.yml'
   workflow_dispatch:
     inputs:
@@ -22,6 +24,11 @@ jobs:
     steps:
       - name: Checkout APHROVAA
         uses: actions/checkout@v4
+
+      - name: Validate Cloudflare Worker source and media requirements
+        run: |
+          node --input-type=module --check < cloudflare/worker.js
+          node scripts/test-worker-media-requirements.mjs
 
       - name: Checkout AbsentMotion
         uses: actions/checkout@v4
