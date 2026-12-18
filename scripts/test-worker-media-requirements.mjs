@@ -14,6 +14,7 @@ const xml = `<scene>
   <media type="image/jpeg"/>
   <media uri="font://three" type="text/plain"/>
   <media uri="photo://one" type="image/png"/>
+  <!-- <media uri="photo://commented" type="image/jpeg"/> -->
 </scene>`;
 
 assert.deepEqual(getMediaRequirements(xml), { photos: 1, videos: 1 });
