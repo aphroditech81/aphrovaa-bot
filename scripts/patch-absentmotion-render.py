@@ -202,7 +202,7 @@ native_source = native.read_text(encoding="utf-8")
 if "APHROVAA_NATIVE_MEDIA_LOOKUP" not in native_source:
     if '#include <map>\n' not in native_source:
         raise SystemExit("Could not find native C++ include insertion point")
-    native_source = native_source.replace('#include <map>\n', '#include <map>\n#include <set>\n#include <cstdio>\n', 1)
+    native_source = native_source.replace('#include <map>\n', '#include <map>\n#include <set>\n#include <cstdio>\n#include <cstdlib>\n', 1)
     old_lookup = """    am::MediaPictures media() {
         return [this](const std::string& uri, int64_t layer) -> sk_sp<SkImage> {
             auto found = layerPictures.find({uri, layer});
@@ -283,6 +283,13 @@ if "APHROVAA_DRAW_MEDIA_DIAG" not in scene_source:
             opacity, t, timeMs, image ? image->width() : 0, image ? image->height() : 0,
             image ? (int)image->colorType() : -1, image ? (int)image->alphaType() : -1,
             sampleOk, rgba[0], rgba[1], rgba[2], rgba[3]);
+        if (image && !path.isEmpty() && opacity > 0.0001f &&
+            diagnosticBounds.width() > 1.0f && diagnosticBounds.height() > 1.0f) {
+            std::fprintf(stderr,
+                "APHROVAA_MEDIA_DRAW_READY: id=%lld uri=%s bounds=%.2f,%.2f,%.2f,%.2f opacity=%.4f\\n",
+                (long long)layer.id, uri.c_str(), diagnosticBounds.left(), diagnosticBounds.top(),
+                diagnosticBounds.right(), diagnosticBounds.bottom(), opacity);
+        }
     }
     if (!image) return;
     const SkRect bounds = path.getBounds();
@@ -305,12 +312,15 @@ if "APHROVAA_CANVAS_PROBE" not in native_source:
     return surface->readPixels(info, e->GetDirectBufferAddress(buffer), (size_t)w * 4, 0, 0);
 """
     new_render = """    DrawCounted(canvas, d, time, fx);
-    SkPaint aphrovaaProbePaint;
-    aphrovaaProbePaint.setColor(SK_ColorRED);
-    canvas->drawRect(SkRect::MakeXYWH(0, 0, 16, 16), aphrovaaProbePaint);
+    const bool aphrovaaProbeEnabled = std::getenv("APHROVAA_CANVAS_PROBE") != nullptr;
+    if (aphrovaaProbeEnabled) {
+        SkPaint aphrovaaProbePaint;
+        aphrovaaProbePaint.setColor(SK_ColorRED);
+        canvas->drawRect(SkRect::MakeXYWH(0, 0, 16, 16), aphrovaaProbePaint);
+    }
     am::SetFastShutterBlur(false);
     const bool aphrovaaReadOk = surface->readPixels(info, e->GetDirectBufferAddress(buffer), (size_t)w * 4, 0, 0);
-    if (aphrovaaReadOk) {
+    if (aphrovaaReadOk && aphrovaaProbeEnabled) {
         const auto* p = (const uint8_t*)e->GetDirectBufferAddress(buffer);
         const size_t probe = ((size_t)10 * (size_t)w + 10) * 4;
         const size_t center = ((size_t)(height / 2) * (size_t)w + (size_t)(w / 2)) * 4;
