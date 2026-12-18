@@ -208,7 +208,9 @@ jobs:
           cat > /tmp/aphrovaa-media-test/preset.xml <<'XML'
           <scene width="720" height="1280" fps="30" totalTime="1000">
             <media uri="photo://one" filename="one.jpg" type="image/jpeg"/>
+            <media uri="photo://one" filename="one-copy.jpg" type="image/jpeg"/>
             <media uri="video://two" filename="two.mp4" type="video/mp4"/>
+            <media uri="amproj:null" filename="empty.jpg" type="image/jpeg"/>
             <shape fillType="media" fillImage="photo://one"/>
             <shape fillType="media" fillVideo="video://two"/>
             <shape value="amproj:null"/>
@@ -219,6 +221,7 @@ jobs:
           grep -q 'fillVideo="file://' /tmp/aphrovaa-media-test/preset.xml
           grep -q 'filename="input-photo-1.jpg"' /tmp/aphrovaa-media-test/preset.xml
           grep -q 'filename="input-video-1.mp4"' /tmp/aphrovaa-media-test/preset.xml
+          test "$(grep -o 'filename="input-photo-1.jpg"' /tmp/aphrovaa-media-test/preset.xml | wc -l)" -eq 2
           ! grep -q 'amproj:null' /tmp/aphrovaa-media-test/preset.xml
 
       - name: Validate AbsentMotion desktop render engine
