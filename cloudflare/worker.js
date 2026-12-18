@@ -3,7 +3,8 @@ const MAX_MEDIA_BYTES = 20 * 1024 * 1024;
 
 export function getMediaRequirements(xml) {
   const found = new Map();
-  for (const match of xml.matchAll(/<media\b([^>]*)\/?\s*>/gi)) {
+  const source = xml.replace(/<!--[\\s\\S]*?-->/g, "");
+  for (const match of source.matchAll(/<media\b([^>]*)\/?\s*>/gi)) {
     const attrs = match[1];
     const type = (attrs.match(/\btype=["']([^"']+)["']/i)?.[1] || "").toLowerCase();
     const rawUri = attrs.match(/\buri=["']([^"']*)["']/i)?.[1] || "";
@@ -425,7 +426,8 @@ export default {
       }
       return new Response("OK");
       } finally {
-        await releaseMediaLock();
+        try { await releaseMediaLock(); }
+        catch (error) { console.error("Media upload lock release failed", error); }
       }
     }
 
