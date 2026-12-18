@@ -352,6 +352,8 @@ export default {
     if (message.photo || message.video) {
       const releaseMediaLock = await acquireChatMediaLock(env.APHROVAA_R2, chatId);
       try {
+      const updateKey = Number.isInteger(update.update_id) ? "telegram-media-update:" + update.update_id : null;
+      if (updateKey && await env.PRESETS.get(updateKey)) return new Response("OK");
       const state = await env.PRESETS.get(`state:${chatId}`);
       if (state !== "waiting_media") {
         await send("Kirim preset XML atau link Alight Motion dulu, baru kirim foto/video ya.");
@@ -396,6 +398,7 @@ export default {
       });
       counts[kind] = index;
       await env.PRESETS.put(`media-counts:${chatId}`, JSON.stringify(counts));
+      if (updateKey) await env.PRESETS.put(updateKey, "1", { expirationTtl: 86400 });
       const remainingPhotos = Math.max(0, Number(requirements.photos || 0) - counts.photos);
       const remainingVideos = Math.max(0, Number(requirements.videos || 0) - counts.videos);
       if (!remainingPhotos && !remainingVideos) {
