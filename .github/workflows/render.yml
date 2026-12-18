@@ -49,7 +49,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: AbsentMotion/pc/build/native-linux
-          key: native-linux-x64-${{ hashFiles('AbsentMotion/pc/native/**', 'AbsentMotion/linux/native/**', 'AbsentMotion/linux/build.sh') }}-v1
+          key: native-linux-x64-${{ hashFiles('AbsentMotion/pc/native/**', 'AbsentMotion/linux/native/**', 'AbsentMotion/linux/build.sh', 'AbsentMotion/shared/cpp/**', 'scripts/patch-absentmotion-render.py') }}-v2
           
       - name: Install build dependencies
         run: |
