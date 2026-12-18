@@ -3,7 +3,7 @@ const MAX_MEDIA_BYTES = 20 * 1024 * 1024;
 
 export function getMediaRequirements(xml) {
   const found = new Map();
-  const source = xml.replace(/<!--[\\s\\S]*?-->/g, "");
+  const source = xml.replace(/<!--[\s\S]*?-->/g, "");
   for (const match of source.matchAll(/<media\b([^>]*)\/?\s*>/gi)) {
     const attrs = match[1];
     const type = (attrs.match(/\btype=["']([^"']+)["']/i)?.[1] || "").toLowerCase();
