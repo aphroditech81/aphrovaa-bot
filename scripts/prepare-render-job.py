@@ -35,6 +35,15 @@ def main():
         kind = "video" if media_type.startswith("video/") else "photo"
         if is_empty_media_uri(old_uri) or not media_type.startswith(("image/", "video/")):
             continue
+        # Repeated declarations of the same URI refer to one asset. Reuse its
+        # already assigned upload instead of consuming another Telegram file.
+        if old_uri in replacements:
+            new_uri, existing_kind, uploaded = replacements[old_uri]
+            node.set("uri", new_uri)
+            node.set("filename", uploaded.name)
+            node.set("type", "video/mp4" if existing_kind == "video" else ("image/png" if uploaded.suffix.lower() == ".png" else "image/jpeg"))
+            node.set("size", str(uploaded.stat().st_size))
+            continue
         try:
             uploaded = next(queues[kind])
         except StopIteration:
