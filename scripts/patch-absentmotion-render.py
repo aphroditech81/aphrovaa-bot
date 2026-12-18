@@ -195,6 +195,66 @@ if old_frame in engine_source:
     engine_source = engine_source.replace(old_frame, new_frame, 1)
 elif "APHROVAA_VIDEO_DECODE_FAILED" not in engine_source:
     raise SystemExit("Could not find DesktopEngine video frame upload block")
+# Instrument the native media lookup path in the temporary AbsentMotion checkout.
+# This confirms whether DrawMedia can retrieve the decoded images by URI/layer.
+native = Path("AbsentMotion/pc/native/desktop_jni.cpp")
+native_source = native.read_text(encoding="utf-8")
+if "APHROVAA_NATIVE_MEDIA_LOOKUP" not in native_source:
+    if '#include <map>\n' not in native_source:
+        raise SystemExit("Could not find native C++ include insertion point")
+    native_source = native_source.replace('#include <map>\n', '#include <map>\n#include <set>\n#include <cstdio>\n', 1)
+    old_lookup = """    am::MediaPictures media() {
+        return [this](const std::string& uri, int64_t layer) -> sk_sp<SkImage> {
+            auto found = layerPictures.find({uri, layer});
+            if (found != layerPictures.end()) return found->second;
+            auto it = pictures.find(uri);
+            return it == pictures.end() ? nullptr : it->second;
+        };
+    }
+"""
+    new_lookup = """    am::MediaPictures media() {
+        return [this](const std::string& uri, int64_t layer) -> sk_sp<SkImage> {
+            auto found = layerPictures.find({uri, layer});
+            auto it = pictures.find(uri);
+            sk_sp<SkImage> image = found != layerPictures.end() ? found->second : (it != pictures.end() ? it->second : nullptr);
+            static std::mutex diagMutex;
+            static std::set<std::pair<std::string, int64_t>> diagSeen;
+            bool first = false;
+            {
+                std::lock_guard<std::mutex> lock(diagMutex);
+                first = diagSeen.insert({uri, layer}).second;
+            }
+            if (first) {
+                std::fprintf(stderr,
+                    "APHROVAA_NATIVE_MEDIA_LOOKUP: uri=%s layer=%lld foundLayer=%d foundGlobal=%d width=%d height=%d layerPictures=%zu pictures=%zu\\n",
+                    uri.c_str(), (long long)layer, found != layerPictures.end(), it != pictures.end(),
+                    image ? image->width() : 0, image ? image->height() : 0, layerPictures.size(), pictures.size());
+            }
+            return image;
+        };
+    }
+"""
+    if old_lookup not in native_source:
+        raise SystemExit("Could not find native Desktop::media callback")
+    native_source = native_source.replace(old_lookup, new_lookup, 1)
+    old_install = """    d->pictures[key] = image;
+    return true;
+}
+JNIEXPORT jboolean JNICALL JNI(setFrame)"""
+    new_install = """    d->pictures[key] = image;
+    std::fprintf(stderr, "APHROVAA_NATIVE_MEDIA_INSTALL: uri=%s width=%d height=%d opaque=%d colorType=%d\\n",
+        key.c_str(), image->width(), image->height(), image->isOpaque(), (int)image->colorType());
+    return true;
+}
+JNIEXPORT jboolean JNICALL JNI(setFrame)"""
+    if old_install not in native_source:
+        raise SystemExit("Could not find native setPicture install point")
+    native_source = native_source.replace(old_install, new_install, 1)
+    native.write_text(native_source, encoding="utf-8")
+    print("Patched native media lookup diagnostics")
+else:
+    print("Native media lookup diagnostics already present")
+
 engine.write_text(engine_source, encoding="utf-8")
 print("Patched DesktopEngine media loading and decode validation")
 
